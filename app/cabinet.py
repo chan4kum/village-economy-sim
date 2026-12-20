@@ -23,17 +23,17 @@ from .models import Agent, DayEvent, Village
 from .personas import get_persona
 
 OFFICES: tuple[str, ...] = ("prime_minister", "home_minister", "foreign_minister", "economics_minister",
-                            "central_bank")
+                            "central_bank", "treasurer")
 OFFICE_PERSONA = {"prime_minister": "prime_minister", "home_minister": "home_minister",
                   "foreign_minister": "foreign_minister", "economics_minister": "economics_minister",
-                  "central_bank": "central_banker"}
+                  "central_bank": "central_banker", "treasurer": "treasurer"}
 TITLES: dict[str, dict[str, str]] = {
     "capitalist": {"prime_minister": "Chief of Staff (PM)", "home_minister": "Homeland Security Secretary",
                    "foreign_minister": "Secretary of State", "economics_minister": "Treasury Secretary",
-                   "central_bank": "Reserve Bank Chair"},
+                   "central_bank": "Reserve Bank Chair", "treasurer": "Treasurer"},
     "socialist": {"prime_minister": "Premier", "home_minister": "Minister of Public Security",
                   "foreign_minister": "Foreign Minister", "economics_minister": "Finance Minister",
-                  "central_bank": "People's Bank Governor"},
+                  "central_bank": "People's Bank Governor", "treasurer": "State Treasurer"},
 }
 BUDGET_EVERY = 7
 MAX_TAX_STEP = 0.03
@@ -63,6 +63,10 @@ def _pick(village: Village, office: str, pool: list[Agent]) -> Agent:
     matching = [a for a in pool if a.persona == persona]
     if matching:
         return max(matching, key=lambda a: a.skill)
+    if office == "treasurer":  # the plan wants a loyal cadre, the market the best money manager
+        if village.key == "socialist":
+            return max(pool, key=lambda a: (a.role == "cadre", a.loyalty + 0.3 * a.skill))
+        return max(pool, key=lambda a: a.skill)
     if village.key == "socialist":
         return max(pool, key=lambda a: (a.role == "cadre", a.power + 30 * a.loyalty))
     if office == "economics_minister":
@@ -83,6 +87,8 @@ def fill_cabinet(village: Village, day: int, rng: random.Random) -> list[DayEven
             continue
         a = _pick(village, office, pool)
         a.office = office
+        if office == "treasurer":
+            a.persona = "treasurer"
         village.cabinet[office] = a.id
         events.append(DayEvent(day, "CABINET", village.key, f"{a.name} appointed {title(village, office)}",
                                a.id, a.name, None, {"office": office, "title": title(village, office)}))
@@ -90,22 +96,27 @@ def fill_cabinet(village: Village, day: int, rng: random.Random) -> list[DayEven
 
 
 def budget_review(village: Village, day: int, living_cost: float, advised: float | None = None) -> DayEvent | None:
-    """On budget days the Economics Minister moves tax toward the target (more competent: bigger steps).
+    """On budget days the Treasurer moves tax toward the target (more competent: bigger steps).
 
     The target is the government's mandate, or ``advised`` when the financial institutions were heard.
     """
     if day % BUDGET_EVERY or village.tax_target is None:
         return None
     lo, hi = village.tax_band
-    minister = holder(village, "economics_minister")
+    minister = holder(village, "treasurer")
     step = MAX_TAX_STEP * (0.4 + 0.4 * competence(minister))
     before = village.tax_rate
     target = min(hi, max(lo, village.tax_target if advised is None else advised))
+    floor = living_cost * len(village.alive_agents())  # fiscal rule: about a day's living cost per resident
+    ruled = village.treasury < floor and target < before
+    if ruled:
+        target = before  # no tax cut while the treasury is below its floor
     village.policy.tax_rate = before + max(-step, min(step, target - before))
     who = minister.name if minister else "The ministry"
     return DayEvent(day, "BUDGET", village.key,
-                    f"Budget: {who} ({title(village, 'economics_minister')}) sets tax {before:.0%} -> "
-                    f"{village.tax_rate:.0%} ({'advised' if advised is not None else 'mandate'} {target:.0%})",
+                    f"Budget: {who} ({title(village, 'treasurer')}) sets tax {before:.0%} -> "
+                    f"{village.tax_rate:.0%} ({'advised' if advised is not None else 'mandate'} {target:.0%}"
+                    f"{'; fiscal rule blocks a cut' if ruled else ''})",
                     minister.id if minister else None, who, None,
                     {"tax_before": before, "tax_after": village.tax_rate, "target": target})
 

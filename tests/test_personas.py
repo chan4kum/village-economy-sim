@@ -48,8 +48,9 @@ def test_both_villages_get_identical_personas() -> None:
     sim = Simulation(seed=3)
     soc, cap = sim.villages[SOCIALIST].agents, sim.villages[CAPITALIST].agents
     assert [(a.age, a.skill) for a in soc] == [(a.age, a.skill) for a in cap]
-    # Institution heads take on their institution's persona; everyone else matches one-to-one.
-    assert all(s.persona == c.persona for s, c in zip(soc, cap) if not (s.institution or c.institution))
+    # Institution heads and Treasurers take on an appointed persona; everyone else matches one-to-one.
+    appointed = lambda a: a.institution or a.office == "treasurer"  # noqa: E731
+    assert all(s.persona == c.persona for s, c in zip(soc, cap) if not (appointed(s) or appointed(c)))
     heads = sum(1 for a in soc if a.institution)
     assert sum(Counter(a.persona for a in soc if not a.institution).values()) == sum(PERSONA_MIX.values()) - heads
 

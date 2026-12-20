@@ -42,7 +42,7 @@ TRAIT_BIAS: dict[str, dict[str, float]] = {
 
 SOLDIER_PAY, DRILL_ENERGY = 4.0, 3.0
 MIN_ARMY = 5  # standing army floor; ambition and war raise it
-TRUCE_DAYS, OCCUPATION_DAYS = 20, 30
+TRUCE_DAYS, OCCUPATION_DAYS = 12, 30
 WAR_TENSION, MAX_WAR_DAYS, WAR_AMBITION, INCIDENT_BUMP = 0.4, 15, 0.38, 0.45
 
 
@@ -79,11 +79,16 @@ def strength(v: Village) -> float:
     return round(troops * (1 + v.military_fund ** 0.5 / 10) * (1 + v.tech), 2)
 
 
-def recruit(day: int, v: Village, at_war: bool = False) -> list[DayEvent]:
-    """Size the army to the village's ambition, pay soldiers and fund equipment from the treasury."""
+def recruit(day: int, v: Village, at_war: bool = False, threat: float = 1.0) -> list[DayEvent]:
+    """Size the army to the village's ambition and the threat it sees, pay soldiers and fund equipment.
+
+    ``threat`` is the rival's strength over this village's, as its intelligence estimates it: a
+    village that sees itself outgunned arms (up to twice the army, more arms spending) - an arms race.
+    """
     alive = v.alive_agents()
     amb = ambition(v)
-    target = max(MIN_ARMY, round(len(alive) * (0.04 + 0.12 * amb) * (1.5 if at_war else 1.0)))
+    fear = min(2.0, max(1.0, threat))
+    target = max(MIN_ARMY, round(len(alive) * (0.04 + 0.12 * amb) * (1.5 if at_war else 1.0) * fear))
     eligible = sorted((a for a in alive if 18 <= a.age <= 45 and not a.office), key=lambda a: -a.nationalism)
     for i, a in enumerate(eligible):
         a.soldier = i < target
@@ -95,7 +100,7 @@ def recruit(day: int, v: Village, at_war: bool = False) -> list[DayEvent]:
         a.energy = max(0.0, a.energy - DRILL_ENERGY)
         if pay < SOLDIER_PAY:
             a.loyalty = max(0.0, a.loyalty - 0.02)
-    arms = max(0.0, v.treasury) * (0.02 + 0.08 * amb)
+    arms = max(0.0, v.treasury) * (0.02 + 0.08 * amb + 0.04 * (fear - 1.0))
     v.treasury -= arms
     v.military_fund += arms
     if day % 5:
@@ -122,23 +127,28 @@ class WarRoom:
     occupation_until: int = 0
 
     def run(self, day: int, villages: dict[str, Village], tension: float, rng: random.Random,
-            motive: dict[str, float] | None = None) -> tuple[list[DayEvent], list[tuple[str, Agent]]]:
+            motive: dict[str, float] | None = None, perceived: dict[str, float] | None = None,
+            goals: dict[str, str] | None = None) -> tuple[list[DayEvent], list[tuple[str, Agent]]]:
         """One day of geopolitics; returns events and soldiers killed (village key, agent).
 
-        ``motive`` adds to a side's ambition (e.g. a resource-starved village).
+        ``motive`` adds to a side's ambition (the ruler's hunger, lost land, resource desperation);
+        ``perceived`` is each side's intel-based estimate of its strength ratio (true ratio if absent);
+        ``goals`` names what each side would fight for.
         """
         if not self.active:
-            return self._maybe_declare(day, villages, tension, rng, motive or {}), []
+            return self._maybe_declare(day, villages, tension, rng, motive or {}, perceived or {}, goals or {}), []
         return self._battle(day, villages, rng)
 
     def _maybe_declare(self, day: int, villages: dict[str, Village], tension: float, rng: random.Random,
-                       motive: dict[str, float]) -> list[DayEvent]:
+                       motive: dict[str, float], perceived: dict[str, float],
+                       goals: dict[str, str]) -> list[DayEvent]:
         if tension < WAR_TENSION or day - self.last_peace < TRUCE_DAYS:
             return []
         (k1, v1), (k2, v2) = villages.items()
         for (att, a), (dfn, d) in (((k1, v1), (k2, v2)), ((k2, v2), (k1, v1))):
             amb = ambition(a) + motive.get(att, 0.0)
-            if amb > WAR_AMBITION and strength(a) > 1.15 * strength(d) and rng.random() < 0.1 + 0.5 * (amb - WAR_AMBITION):
+            ratio = perceived.get(att, strength(a) / max(strength(d), 1e-9))  # what its spies tell it
+            if amb > WAR_AMBITION and ratio > 1.15 and rng.random() < 0.1 + 0.5 * (amb - WAR_AMBITION):
                 self.active, self.attacker, self.defender, self.started = True, att, dfn, day
                 self.start_strength = {att: strength(a), dfn: strength(d)}
                 self.losses = {att: 0, dfn: 0}
@@ -146,8 +156,9 @@ class WarRoom:
                     v.stability = min(100.0, v.stability + 5)
                     for x in v.alive_agents():
                         x.nationalism = _clamp(x.nationalism + 0.05)
-                reason = "resources" if motive.get(att, 0.0) > 0 else "ambition"
-                why = " to seize its resources" if reason == "resources" else ""
+                reason = goals.get(att) or ("resources" if motive.get(att, 0.0) > 0 else "ambition")
+                why = {"resources": " to seize its resources", "land": " to take back its lost land",
+                       "conquest": " to rule it"}.get(reason, "")
                 return [DayEvent(day, "WAR", att, f"{a.name} declared war on {d.name}{why}!",
                                  data={"kind": "declare", "attacker": att, "defender": dfn, "ambition": amb,
                                        "reason": reason})]

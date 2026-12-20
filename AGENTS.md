@@ -59,7 +59,17 @@ output and observed behaviour; never guess names, results or APIs.
 - `independence.py`: four pillars per agent (economic agency from runway and skill, legal autonomy
   from the village's `freedom`, critical thinking, social resilience). Low freedom charges
   independent minds a non-conformity tax; critical thinkers blunt bots and outrage. Freedom is
-  set by preset (stylised ordering) or the top-bar sliders (`POST /policy/freedom`, 0-1).
+  set by preset (stylised ordering), then reviewed weekly by the leader and Home Minister
+  (`freedom_review`); the top-bar shows it read-only. `POST /policy/freedom` is for scripts.
+- `command_economy.py`: planned-village compulsory labour (idle able adults assigned work,
+  12% absenteeism) and compulsory state bonds that absorb the cash overhang.
+- `health.py`: age health ceiling, illness by age, work strain (both villages).
+- `conflict.py`: will to rule (ambition, ruler's hunger, lost land, resource desperation), war goals,
+  intel from moles (noisy strength estimates), raids and land grabs, resource trade war. Spies in
+  `espionage.py` build suspicion, go quiet, are exfiltrated or turned, and sabotage mines.
+- `treasury.py`: each village's Treasurer (cabinet office) sets tax on budget days, pays public
+  salaries (flat in the plan, merit in the market) and founds needed institutions (environment
+  agency, consumer bureau, Party Control Commission) with an appointed head.
 - `economy.py`: output booked to sectors (manufacturing, agriculture, product sales, science & tech,
   health, public, services, informal); growth stats (GDP week on week, population, birth rate,
   fertility rate per 100 adults 18-45); market-village marketing; pollution as an unpriced

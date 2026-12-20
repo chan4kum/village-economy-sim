@@ -49,10 +49,10 @@ Each day every agent scores its options and picks one (`app/actions.py`). With L
 | Consumption | **Turnover tax**: 15% of the living cost, built into prices; the Price Committee adjusts it (5–50%) | **VAT**: 5% of the living cost |
 | Spending | Equal stipends and survival bailouts | Top-earner innovation bonus; welfare by preset |
 
-**Who sets the rate** (`app/institutions.py`, `app/cabinet.py`):
+**Who sets the rate** (`app/institutions.py`, `app/cabinet.py`). Each village decides for itself; the top-bar gauges only display the result:
 1. Every 7 days each financial institution proposes a rate, at most 3 points from the current one.
 2. Each proposal is weighted by the institution's clout × (0.5 + 0.5 × its head's competence).
-3. The Finance or Treasury minister blends that 50/50 with the government's mandate (the Party plan, or the election winner's platform), then moves the tax at most 3 points.
+3. The **Treasurer** blends that 50/50 with the government's mandate (the Party plan, or the election winner's platform), then moves the tax by up to 3 points × (0.4 + 0.4 × competence).
 
 **Market institutions:** Reserve Bank, Budget Office, Revenue Service, Bankers' Association, Credit Rating Agency.
 
@@ -64,7 +64,7 @@ Each day every agent scores its options and picks one (`app/actions.py`). With L
 
 ### Planned village
 - **Leader:** a General Secretary rules indefinitely.
-- **Plans:** a new plan every 5 days.
+- **Plans:** a new plan every 5 days. The plan's levy settles around the regime's normal rate: +6 points in lean times and −5 points amid shortages. It moves a third of the way each plan, so it can't ratchet up to the ceiling.
 - **Coups:** a rival strikes when their power exceeds the leader's by the coup margin. The margin is 1.15 at average hunger to rule and smaller for hungrier rivals (`family.coup_margin`).
 - **Purges:** a purge follows 3 shortage days in a row, or stability below 25, once the leader has served 10 days.
 - **Power formula:** loyalty, cadre rank, persona influence, crises survived, a little wealth, and hunger to rule.
@@ -77,6 +77,12 @@ Each day every agent scores its options and picks one (`app/actions.py`). With L
   - centrist: added in villages of 6 or more.
 - **Lobbying:** every $150 of lobby pressure cuts the tax target by 1 point and labour protection by 0.05.
 
+### Both villages: stability
+- Stability drifts 5% of the way back towards 70 each day.
+- Shortages, homelessness and unrest pull it down. One day's unrest costs at most 4 points.
+- So stability neither stays at 100 nor stays collapsed.
+- **Market deep state:** a free press, courts and audits shrink it by `0.04 × freedom × trust` a day.
+
 ## Living
 
 ### Planned village
@@ -84,11 +90,23 @@ Each day every agent scores its options and picks one (`app/actions.py`). With L
 - Everyone gets state housing.
 - When the plan falls short, rations, queues and shortages follow.
 - The state may spend up to 30% of its treasury a day importing grain.
+- **Compulsory labour** (`app/command_economy.py`):
+  - The labour office assigns working-age adults (18–60) who choose to idle to work.
+  - It doesn't assign anyone who is sick (health below 50) or tired (energy below 35).
+  - 12% absenteeism survives.
+- **Forced savings:**
+  - Every 10 days, savers above 30 days of living cost must put 25% of the excess into state bonds.
+  - Bonds move money to the treasury instead of chasing scarce goods (the "monetary overhang").
 
 ### Market village
 - People pay rent, and those who can't are evicted and become homeless.
 - Above $300 of wealth people can afford private insurance ($1 a day premium).
 - Uninsured treatment costs $25. Medical debt above $150 means bankruptcy.
+
+### Health and ageing (`app/health.py`, both villages)
+- **Age ceiling:** a well-fed resident recovers 15% of the gap to an age ceiling each day. The ceiling is 100 until age 22, then falls 0.45 a year, and 0.9 a year after 60. Rest and clinics can't lift anyone above it.
+- **Illness:** the daily chance is `0.0004 × (age − 22)`. An illness lasts 5–15 days and costs 2.5 health a day.
+- **Hard work:** it costs residents over 50 another 0.3 health a day.
 
 ## Markets and the wider economy
 
@@ -135,6 +153,45 @@ Each day every agent scores its options and picks one (`app/actions.py`). With L
 - It starts as a draw from 0.1–0.6, tilted by persona: ministers and ideologues higher, retirees lower.
 - It feeds candidacies, power and coup timing.
 
+## The Treasurer (`app/treasury.py`)
+
+Each village has a dedicated **Treasurer**, a cabinet office:
+- **Planned village:** the State Treasurer, a loyal cadre.
+- **Market village:** the Treasurer, the most skilled candidate.
+
+Every budget day (every 7 days) the Treasurer makes three money decisions.
+
+**1. Tax:** set on the tax council's advice (see above).
+
+**2. Public salaries:**
+- **Who is paid:** the cabinet, the institution heads and agency heads.
+- **The rate:** `min(0.5 × living cost, 5% of the treasury ÷ staff)` a day.
+- **How it is split:** the planned village pays a flat salary. The market village scales it by competence (0.5–1.5×).
+- **Unpaid staff:** when the set salary goes unpaid (the treasury ran dry), staff lose 0.02 loyalty a day.
+
+**3. New institutions:** the Treasurer founds at most one per budget, and only when it is needed and the treasury holds twice its cost. It then appoints a head.
+
+| Side | Institution | Cost | Founded when | Effect |
+|---|---|---|---|---|
+| Both | Environmental Protection Agency or Inspectorate | $120 | Pollution ≥ 8% | Clean-up +0.5 regulation |
+| Market | Consumer Protection Bureau | $100 | Gini > 0.5 | Ads pull half the sales |
+| Planned | Party Control Commission | $100 | Deep state > 0.3 | Deep state −0.005 a day |
+
+In four seeded 100-day runs, villages founded 1–3 institutions, between days 42 and 98.
+
+## Freedom review (`app/independence.py`)
+
+On budget days the leader and the Home Minister review freedom. A more competent minister moves it faster.
+
+**Planned village:**
+- **Tightens** by up to 5 points under unrest: stability below 60, insurgency above 0.2, or war.
+- **Thaws** by up to 2 points when calm, never above its preset level + 10 points.
+
+**Market village:**
+- **Emergency powers** (−3 points) apply only for war or insurgency above 0.3.
+- **Constitutional floor:** freedom never falls below 50% (or its preset level, if that is lower).
+- **In peace,** rights are rolled back towards the preset level.
+
 ## Personal independence (`app/independence.py`)
 
 Four pillars, each from 0 to 1, with `overall` as their mean:
@@ -142,7 +199,7 @@ Four pillars, each from 0 to 1, with `overall` as their mean:
 | Pillar | Source |
 |---|---|
 | Economic | 60% runway (savings minus debt, in days of living cost, full at 10 days) + 40% skill (full at skill 2) |
-| Legal | The village's `freedom` (by preset, or the top-bar slider) |
+| Legal | The village's `freedom` (preset level, then the weekly freedom review) |
 | Epistemic | Critical thinking, drawn per agent and tilted by persona |
 | Social | Resilience, drawn per agent and tilted by persona |
 
@@ -175,17 +232,50 @@ Four pillars, each from 0 to 1, with `overall` as their mean:
 - The target is 4–16% of residents, depending on ambition, never fewer than **5** (`MIN_ARMY`), and 1.5× in wartime.
 - Each soldier is paid $4 a day.
 - Arms spending is 2–10% of the treasury.
+- **Arms race:** a village whose spies say it is outgunned raises up to twice the army and spends more on arms.
 
 ### Land
 - Villages start with **5** parcels.
 - Each parcel yields $0.5 a day and extracts resources.
 
+### Will to rule (`app/conflict.py`)
+**What a village's will to rule adds up:**
+
+| Part | Value |
+|---|---|
+| Conquest | ambition + 0.3 × its ruler's hunger to rule |
+| Land | 0.1 × each parcel it still claims (up to 3) |
+| Resources | Resource desperation |
+
+**Its war goal** is whichever of land or resources weighs most, otherwise conquest.
+
+**Intelligence:** each side judges the rival's strength through its moles.
+- Three working moles give a sharp estimate.
+- With none, the estimate can be badly off, so a side may start a war it shouldn't, or miss one it could win.
+- A turned double agent counts against intelligence, because it feeds lies.
+
+### Raids and land grabs
+- **When:** short of war, a side with a will to rule of at least 0.45 that doesn't think itself much weaker may raid. The daily chance is `0.06 × will`.
+- **What happens:**
+  - both sides lose soldiers;
+  - the raider carries off 15% of the rival's resource stockpile, or seizes a parcel;
+  - it prefers a parcel when it has land to take back.
+- **Escalation:** each raid adds 0.1 tension, so raids can escalate into war.
+
+### Resource trade war
+Once a third of the world's resources are gone and tension is above 0.3, the market side may:
+- ban resource exports;
+- raise tariffs to 25%, which the planned side answers with tariffs of 20%.
+
+The ban lifts when the trade war ends.
+
 ### War
 - **Declaration needs all of:**
   - tension of 0.4 or more;
-  - ambition above 0.38, plus any resource motive;
-  - strength more than 1.15× the rival's;
-  - at least 20 days since the last peace.
+  - a will to rule above 0.38;
+  - a **perceived** strength ratio above 1.15, as its spies estimate it;
+  - at least 12 days since the last peace.
+- **War goals:** each declaration names its goal: conquest ("to rule it"), land ("to take back its lost land") or resources.
 - **Battles** last at most 15 days.
 - **The loser:**
   - pays 20% of its treasury as tribute;
@@ -197,8 +287,24 @@ Four pillars, each from 0 to 1, with `overall` as their mean:
 
 ### Spies
 - Each side starts with **5 moles** inside the other: the rival's least loyal residents, never soldiers.
-- **Getting caught:** each mole has a daily chance of `(0.003 + 0.012 × security)` of being caught, halved while tension is below 0.3 and they lie low.
-- **What moles do:** once tension is above 0.3 they steal technology (from market to planned) or leak military secrets. The market side feeds flawed designs back as sabotage.
+**Getting caught:**
+- Each mole has a daily chance of `(0.003 + 0.012 × security) × (0.5 + 2 × suspicion)` of being caught.
+- That chance is halved while tension is below 0.3 and moles lie low.
+
+**Tradecraft:**
+- Every operation raises a mole's suspicion by `0.1 × (1 + the rival's security)`, and suspicion fades by 0.01 a day.
+- From 0.5 suspicion a mole goes quiet. From 0.8 it is **exfiltrated** home across the bridge before the arrest.
+
+**Turned moles:** a caught mole may be **turned** into a double agent, with chance `0.3 × security`. It keeps "reporting", but its reports are lies.
+
+**What moles do** once tension is above 0.3:
+- **Scarcity:** once 30% of the world's resources are gone, they **sabotage the rival's mines** (10% of its stockpile at a time).
+- **Otherwise:**
+  - they steal technology (from market to planned);
+  - or they leak military secrets.
+- **Market counter-move:** the market side feeds flawed designs back as sabotage.
+
+**Recruiting:** while below 5 moles, each side keeps recruiting disillusioned insiders.
 
 ### Media
 - **Planned village:** one voice, so trust is high but brittle.

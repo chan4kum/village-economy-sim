@@ -47,6 +47,7 @@ DEFAULT_BRAIN_MAP: dict[str, tuple[str, str]] = {
     "foreign_minister": ("groq", "openai/gpt-oss-120b"),
     "economics_minister": ("deepseek", "deepseek-v4-pro"),
     "central_banker": ("deepseek", "deepseek-v4-pro"),
+    "treasurer": ("deepseek", "deepseek-flash"),
     # Financial-institution heads: cheap model, one short call per institution per budget.
     "budget_officer": ("deepseek", "deepseek-flash"),
     "tax_commissioner": ("deepseek", "deepseek-flash"),

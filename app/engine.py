@@ -40,9 +40,13 @@ from .espionage import moles_inside, plant_moles, spy_step
 from .globalisation import GlobalDesk
 from .media import media_step
 from .economy import Accounts, marketing, pollution_step, sector_output
+from . import treasury
+from .conflict import conflict_step, resource_trade_war
+from .command_economy import assign_labour, labour_event, state_bonds
+from .health import daily_health
 from .family import assign_power_hunger, family_step, widow
 from .resources import SHORT_HIT, WORLD_RESOURCES, Commons, consume, extract, trade_resources, war_motive
-from .independence import assign_independence, conformity_tax, independence_metrics, pillars
+from .independence import assign_independence, conformity_tax, freedom_review, independence_metrics, pillars
 from .institutions import convene, fill_institutions
 from .institutions import describe as describe_institutions
 from .world import World, assign_lean, collapse_watch, fragility, labour_step, political_lean, theory_step
@@ -142,7 +146,9 @@ class Simulation:
         # separate stream so faith life does not perturb the economy's random draws
         self.faith_rng = random.Random(None if cfg.seed is None else cfg.seed * 7919 + 17)
         self.mind_rng = random.Random(None if cfg.seed is None else cfg.seed * 104729 + 31)
+        self.life_rng = random.Random(None if cfg.seed is None else cfg.seed * 15485863 + 7)  # bodies and labour
         self.war = WarRoom()
+        self.assessment: dict[str, Any] = {}
         self.globe = GlobalDesk()
         self.world = World()
         self.day = 0
@@ -178,8 +184,10 @@ class Simulation:
         for village, preset in ((self.villages[SOCIALIST], sp), (self.villages[CAPITALIST], cp)):
             village.preset, village.tax_band, village.market_reform = preset.key, preset.tax_band, preset.market_reform
             village.freedom = preset.freedom if preset.freedom is not None else (0.3 if preset.system == "command" else 0.8)
+            village.freedom_base = village.freedom
         self.villages[CAPITALIST].labor_protection = cp.labor_protection
         self.villages[CAPITALIST].base_tax = cap_tax
+        self.villages[SOCIALIST].base_tax = soc_tax  # the regime's norm levy
         self.governments: dict[str, Governance] = {SOCIALIST: CentralCommittee(), CAPITALIST: Electoral(),
                                                    **(self._gov_overrides or {})}
         self.living: dict[str, StateLiving | MarketLiving] = {
@@ -207,6 +215,7 @@ class Simulation:
             self.living[key].setup(village)
             fill_cabinet(village, 0, self.rng)
             fill_institutions(village, 0, self.mind_rng)
+            treasury.set_salary(village, cfg.living_cost)
             assign_faiths(village.agents, self.living[key].system == "state", self.faith_rng, society[key].faith_deck,
                           society[key].devotion, society[key].folk)
             village.polarisation = society[key].polarisation
@@ -322,7 +331,7 @@ class Simulation:
         village = self.villages[village_key]
         if not 0.0 <= freedom <= 1.0:
             raise ValueError(f"freedom must be between 0 and 1, got {freedom}")
-        village.freedom = freedom
+        village.freedom = village.freedom_base = freedom  # a manual change resets the settled level
         return village.freedom
 
     def trigger_shock(self, kind: str | None = None, days: int | None = None) -> DayEvent:
@@ -364,6 +373,11 @@ class Simulation:
             for ev in (budget_review(village, day, cfg.living_cost, advised), rate_review(village, day)):
                 if ev:
                     events.append(ev)
+            if day % BUDGET_EVERY == 0:  # the Treasurer's other money calls, then the leadership's freedom review
+                command = self.living[key].system == "state"
+                events.extend(treasury.treasury_review(day, village, self.last_metrics.get(key, {}),
+                                                       cfg.living_cost, command))
+                events.extend(freedom_review(day, village, command, village.at_war))
         for key, village in self.villages.items():
             mayor = self.mayors.get(key, NoOpMayor())
             before = village.tax_rate
@@ -397,8 +411,14 @@ class Simulation:
                 plan(village, ctx)
             brains = getattr(self.decision_model, "brains_used", {})
             thoughts = getattr(self.decision_model, "thoughts", {})
+            command = self.living[key].system == "state"
+            assigned = 0
             for agent in village.alive_agents():
                 action = self.decision_model.choose(agent, ctx, self.rng)
+                if command:
+                    planned = assign_labour(agent, action, self.life_rng)
+                    assigned += planned != action
+                    action = planned
                 out = perform_action(action, agent, ctx, self.rng)
                 agent.energy = min(100.0, max(0.0, agent.energy + out.energy_delta))
                 agent.health = min(100.0, max(0.0, agent.health + out.health_delta))
@@ -442,6 +462,9 @@ class Simulation:
                     data["lobby"] = round(out.lobby, 2)
                 events.append(DayEvent(day, etype, key, f"{agent.name} {out.message}",
                                        agent.id, agent.name, out.income, data))
+            labour = labour_event(day, village, assigned)
+            if labour:
+                events.append(labour)
 
         # Phase 3: economy (who gets the output), then taxes and transfers.
         cost = cfg.living_cost * (self.shock.cost_multiplier if self.shock.active else 1.0)
@@ -473,19 +496,19 @@ class Simulation:
                     events.append(DayEvent(day, "HUNGER", key,
                                            f"{agent.name} went hungry (${short:.0f} of food missing, -{loss:.0f} health)",
                                            agent.id, agent.name, short))
-                else:
-                    agent.health += 1.5
+                if daily_health(agent, fed=short <= 0.05 * cost, worked=actions[key].get(agent.id) == "work_hard",
+                                rng=self.life_rng) and agent.age > 50:
+                    events.append(DayEvent(day, "MEDICAL", key, f"{agent.name} fell ill", agent.id, agent.name,
+                                           data={"kind": "illness", "days": agent.illness_days}))
                 agent.wealth = max(0.0, agent.wealth)
                 agent.energy = min(100.0, agent.energy + 8)
                 agent.age += cfg.age_per_day
                 if agent.age >= RETIREMENT_AGE and agent.persona != "retiree":
                     agent.persona = "retiree"
-                if agent.age > 65:
-                    agent.health -= (agent.age - 65) * 0.05
                 agent.health = min(100.0, agent.health)
                 cause = None
                 if agent.health <= 0:
-                    cause = "starvation" if short > 0 else "exhaustion"
+                    cause = "starvation" if short > 0 else ("illness" if agent.illness_days else "exhaustion")
                 elif agent.age > 75 and self.rng.random() < (agent.age - 75) * 0.003:
                     cause = "old age"
                 if cause:
@@ -497,6 +520,10 @@ class Simulation:
             events.extend(faith_day(day, village, command=command, security=security, rng=self.faith_rng))
             events.extend(deep_state_step(day, village, command=command, security=security, rng=self.faith_rng))
             events.extend(conformity_tax(day, village, self.mind_rng))
+            events.extend(treasury.pay_salaries(day, village, command))
+            if command:
+                events.extend(state_bonds(day, village, cfg.living_cost))
+            treasury.agency_effects(village)
             events.extend(family_step(day, village, self.mind_rng))
 
         # Phase 5: births.
@@ -528,7 +555,8 @@ class Simulation:
         events.extend(self.world.court_south(day, soc, cap, self.war.occupier if self.war.occupied else None,
                                              self.mind_rng, self.outreach[SOCIALIST], self.outreach[CAPITALIST]))
         for village in self.villages.values():
-            events.extend(recruit(day, village, at_war=self.war.active))
+            seen = self.assessment.get(village.key, {}).get("perceived", 1.0)  # yesterday's intel
+            events.extend(recruit(day, village, at_war=self.war.active, threat=1.0 / max(seen, 1e-6)))
             events.extend(territory_step(day, village, self.mind_rng))
         events.extend(extract(day, self.commons, self.villages))
         for key, village in self.villages.items():
@@ -538,8 +566,16 @@ class Simulation:
         motive = {k: war_motive(v, self.other(k), self.commons) for k, v in self.villages.items()}
         if any(motive.values()):  # starvation sours relations
             self.trade.tension = min(1.0, self.trade.tension + 0.05 * scarcity)
-        war_events, fallen = self.war.run(day, self.villages, self.trade.tension, self.mind_rng, motive)
+        raids, raided, bump, self.assessment = conflict_step(
+            day, self.villages, self.commons, self.war.active, self.war.occupation_until > day, self.mind_rng)
+        events.extend(raids)
+        self.trade.tension = min(1.0, self.trade.tension + bump)
+        drive = {k: a["will"] - ambition(self.villages[k]) for k, a in self.assessment.items()}
+        war_events, fallen = self.war.run(day, self.villages, self.trade.tension, self.mind_rng, drive,
+                                          {k: a["perceived"] for k, a in self.assessment.items()},
+                                          {k: a["goal"] for k, a in self.assessment.items()})
         events.extend(war_events)
+        fallen = raided + fallen
         for key, soldier in fallen:
             if soldier.alive:
                 self._kill(self.villages[soldier.village], soldier, "battle", events)
@@ -554,13 +590,14 @@ class Simulation:
             events.extend(revolution_step(day, village, self.other(key), command, self.mind_rng))
         events.extend(expansion_step(day, soc, cap, self.trade.tension, self.war, self.mind_rng))
         events.extend(self.globe.run(day, soc, cap, self.trade.tension, self.mind_rng))
+        events.extend(resource_trade_war(day, self.globe, soc, cap, self.commons, self.trade.tension, self.mind_rng))
         events.extend(media_step(day, self.villages, {k: self.living[k].system == "state" for k in self.villages},
                                  self.trade.tension, self.war.active, self.mind_rng))
         for village in self.villages.values():
             events.extend(collapse_watch(day, village, self.shock.active))
         events.extend(spy_step(day, self.villages, {k: self.living[k].system == "state" for k in self.villages},
                                {k: competence(holder(v, "home_minister")) for k, v in self.villages.items()},
-                               self.trade.tension, self.mind_rng))
+                               self.trade.tension, self.mind_rng, self.commons.scarcity()))
         for village in self.villages.values():
             village.at_war = self.war.active
         if self.war.active:
@@ -691,6 +728,7 @@ class Simulation:
                 **self.accounts[village.key].stats(),
                 "sectors": self.sectors.get(village.key, {}),
                 "pollution": round(village.pollution, 3),
+                "salary": village.salary, "payroll": village.payroll, "agencies": len(village.agencies),
                 "reserves": round(village.reserves, 1),
                 "resource_need": round(village.resource_need, 2),
                 "resource_shortfall": round(village.resource_shortfall, 3),
@@ -800,6 +838,7 @@ class Simulation:
                 "agents": [{**a.to_dict(), "independence": pillars(a, v, self.config.living_cost)}
                            for a in v.alive_agents()],
                 "freedom": round(v.freedom, 3),
+                "treasury_office": treasury.describe(v),
                 "graveyard": [a.to_dict() for a in v.dead[-self.config.graveyard_limit:]],
                 "personas": persona_breakdown(v.alive_agents()),
                 "governance": self.governments[key].describe(v, self.day),
@@ -820,6 +859,7 @@ class Simulation:
             "shock": self.shock.to_dict(),
             "winner": self.last_winner,
             "war": self.war.describe(),
+            "conflict": self.assessment,  # each side's will to rule, war goal, intel and perceived odds
             "globalisation": self.globe.describe(),
             "world": {**self.world.describe(), **self.commons.describe()},
             "villages": villages,

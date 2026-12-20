@@ -34,7 +34,9 @@ flowchart LR
       POL[policy.py taxes]
       INS[institutions.py]
       CAB[cabinet.py]
+      TRS[treasury.py]
       LIV[living.py]
+      CMD[command_economy.py]
       ECO[economy.py sectors]
       TRD[trade.py · globalisation.py]
       RES[resources.py]
@@ -42,6 +44,7 @@ flowchart LR
     subgraph Society
       GOV[governance.py]
       FAM[family.py]
+      HLT[health.py]
       IND[independence.py]
       REL[religion.py · deep_state.py]
       UPH[upheaval.py]
@@ -49,15 +52,16 @@ flowchart LR
     subgraph Geopolitics
       NAT[nation.py war]
       ESP[espionage.py]
+      CON[conflict.py]
       MED[media.py]
       WLD[world.py]
     end
     UI <--> API --> ENG
     ENG --> MOD
     ENG --> ACT & LLM & MAY
-    ENG --> POL & INS & CAB & LIV & ECO & TRD & RES
-    ENG --> GOV & FAM & IND & REL & UPH
-    ENG --> NAT & ESP & MED & WLD
+    ENG --> POL & INS & CAB & TRS & LIV & CMD & ECO & TRD & RES
+    ENG --> GOV & FAM & HLT & IND & REL & UPH
+    ENG --> NAT & CON & ESP & MED & WLD
     ENG --> MET[metrics.py · verdict.py]
 ```
 

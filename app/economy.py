@@ -97,7 +97,7 @@ def marketing(day: int, v: Village, command: bool, rng: random.Random) -> tuple[
         maker = rng.choice(others)  # copywriters, designers, influencers
         owner.wealth -= spend
         maker.wealth += spend
-        target = spend * rng.uniform(1.2, 2.0)
+        target = spend * rng.uniform(1.2, 2.0) * (0.5 if "consumer" in v.agencies else 1.0)  # a watchdog curbs hype
         buyers = [a for a in others if a.wealth > 20]
         for b in buyers:
             pay = min(target / len(buyers), 0.05 * b.wealth)
@@ -117,6 +117,8 @@ def pollution_step(day: int, v: Village, manufacturing: float, command: bool,
                    agriculture: float = 0.0) -> list[DayEvent]:
     """Emissions accumulate; regulation (or, under a state monopoly, free complaint) cleans up."""
     regulation = 0.5 * v.freedom if command else (v.labor_protection + v.freedom) / 2
+    if "environment" in v.agencies:
+        regulation += 0.5  # a dedicated agency enforces clean-up
     before = v.pollution
     v.pollution += 0.00002 * manufacturing + 0.00001 * agriculture
     v.pollution = max(0.0, min(1.0, v.pollution - v.pollution * (0.01 + 0.08 * regulation)))

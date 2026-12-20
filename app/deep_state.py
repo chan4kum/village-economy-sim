@@ -21,6 +21,9 @@ def bust_chance(security: float, deep_state: float) -> float:
     return (0.05 + 0.12 * security) * (1.0 - 0.8 * deep_state)
 
 
+OVERSIGHT = 0.04
+
+
 def factions(v: Village, command: bool, security: float) -> dict[str, float]:
     """Daily growth pressure from each faction (their relative weights say who is in charge)."""
     alive = v.alive_agents()
@@ -42,6 +45,8 @@ def deep_state_step(day: int, v: Village, command: bool, security: float, rng: r
     pull = factions(v, command, security)
     v.deep_factions = {k: round(x, 4) for k, x in pull.items()}
     decay = 0.02 * v.deep_state + (0.006 if v.stability > 80 else 0.0)  # turnover, oversight
+    if not command:
+        decay += OVERSIGHT * v.freedom * v.trust  # a free press, courts and audits expose it
     v.deep_state = max(0.0, min(1.0, v.deep_state + sum(pull.values()) - decay))
     boss = max(pull, key=pull.get)
     data = {"power": round(v.deep_state, 2), "faction": boss}

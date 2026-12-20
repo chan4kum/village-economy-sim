@@ -31,7 +31,7 @@ header h1 .s{color:var(--soc)} header h1 .c{color:var(--cap)}
 .speed button:last-child{border-right:0} .speed button.on{background:#34405a;font-weight:650}
 .tax,.preset{display:flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:4px 8px}
 .tax label,.preset label{font-size:12px;color:var(--muted)} .tax b{min-width:32px;text-align:right;font-variant-numeric:tabular-nums}
-.tax input{width:92px} .tax.soc input{accent-color:var(--soc)} .tax.cap input{accent-color:var(--cap)}
+.tax input{width:92px} .tax input:disabled{opacity:1;cursor:help} .tax{cursor:help} .tax.soc input{accent-color:var(--soc)} .tax.cap input{accent-color:var(--cap)}
 .preset select{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:2px 4px;max-width:150px}
 .status{margin-left:auto;color:var(--muted);font-size:12px} .status.err{color:var(--red)}
 
@@ -113,10 +113,10 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
     <button class="btn danger" id="resetBtn">↺ Reset</button>
   </div>
   <div class="preset"><label for="presetS">Planned</label><select id="presetS"></select><label for="presetC">Market</label><select id="presetC"></select></div>
-  <div class="tax soc" title="Overrides the Finance Minister until the next budget review"><label for="taxS">Plan tax</label><input type="range" id="taxS" min="0" max="95" step="1"><b id="taxSv">–</b></div>
-  <div class="tax cap" title="Overrides the Treasury Secretary until the next budget review"><label for="taxC">Market tax</label><input type="range" id="taxC" min="0" max="95" step="1"><b id="taxCv">–</b></div>
-  <div class="tax soc" title="Legal autonomy: rights to move, speak and own. Low freedom charges independent minds a non-conformity tax; high freedom rewards risky ideas"><label for="freeS">Plan freedom</label><input type="range" id="freeS" min="0" max="100" step="1"><b id="freeSv">–</b></div>
-  <div class="tax cap" title="Legal autonomy: rights to move, speak and own. Low freedom charges independent minds a non-conformity tax; high freedom rewards risky ideas"><label for="freeC">Market freedom</label><input type="range" id="freeC" min="0" max="100" step="1"><b id="freeCv">–</b></div>
+  <div class="tax soc" id="taxSbox"><label for="taxS">Plan tax</label><input type="range" id="taxS" min="0" max="95" step="1" disabled><b id="taxSv">–</b></div>
+  <div class="tax cap" id="taxCbox"><label for="taxC">Market tax</label><input type="range" id="taxC" min="0" max="95" step="1" disabled><b id="taxCv">–</b></div>
+  <div class="tax soc" id="freeSbox"><label for="freeS">Plan freedom</label><input type="range" id="freeS" min="0" max="100" step="1" disabled><b id="freeSv">–</b></div>
+  <div class="tax cap" id="freeCbox"><label for="freeC">Market freedom</label><input type="range" id="freeC" min="0" max="100" step="1" disabled><b id="freeCv">–</b></div>
   <div class="status" id="status">connecting…</div>
 </header>
 
@@ -195,7 +195,7 @@ const ACTION_TYPE_SET = new Set(Object.values(ACTION_TYPE));
 const TYPE_GROUPS = {
   Actions: {WORK: "#4cc38a", INNOVATE: "#f2c14e", REST: "#7aa7ff", BLACK_MARKET: "#a48ad6", STRIKE: "#ff8f5a", LOBBY: "#d9b25c", MIGRATE: "#b07cf0"},
   Money: {TAX: "#f0a030", STIPEND: "#8fd694", BAILOUT: "#3cc7d6", BONUS: "#ffd76a", WELFARE: "#6fe3d1", RENT: "#e0a060", PROFIT: "#9fd36a", LOAN: "#5aa0ff"},
-  Power: {LEADER: "#ff7b72", COUP: "#ff4040", PURGE: "#c0303a", ELECTION: "#ffffff", CABINET: "#e8c3ff", BUDGET: "#c8d36a", RATES: "#7fd3ff", PLAN: "#ffab91", MAYOR: "#e0a8ff", CORRUPTION: "#c9a227"},
+  Power: {LEADER: "#ff7b72", COUP: "#ff4040", PURGE: "#c0303a", ELECTION: "#ffffff", CABINET: "#e8c3ff", BUDGET: "#c8d36a", PAYROLL: "#e6c86e", BONDS: "#d8c070", RATES: "#7fd3ff", PLAN: "#ffab91", MAYOR: "#e0a8ff", CORRUPTION: "#c9a227"},
   Hardship: {HUNGER: "#ff9f7a", SHORTAGE: "#ff6b6b", RATION: "#e6c08a", EVICTION: "#d98b5f", MEDICAL: "#ff7f9f", BANKRUPTCY: "#ff5555", CRACKDOWN: "#ff3b6b", CAPTURE: "#e05050", BOYCOTT: "#ff9a3c"},
   Markets: {QUOTA: "#d0a070", BUBBLE: "#ffd166", CRASH: "#ff3030", MONOPOLY: "#f5c542", TRADE: "#5ed6a0", TARIFF: "#a8c06a", SMUGGLE: "#c58af0", INHERIT: "#f2d48e"},
   Life: {BIRTH: "#f78fb3", DEATH: "#b9bfcc", SHOCK: "#ff8a3d", WINNER: "#ffffff"},
@@ -502,6 +502,7 @@ function scheduleEvents(events, handled) {
   spread(G("EVICTION"), T.life - 250, 200, (e) => floatAt(e, "🚪 evicted", "#d98b5f"));
   for (const e of G("MEDICAL")) at(T.life - 200 + rand(0, 200), () => {
     if (e.data.kind === "clinic") floatZone(e.village, "housing", `🏥 clinic: ${e.data.patients} treated${e.data.waitlist ? " · waitlist " + e.data.waitlist : ""}`, "#ff9fb8", 12);
+    else if (e.data.kind === "illness") floatAt(e, "🤒 fell ill", "#ff9fb8", 10);
     else floatAt(e, e.data.kind === "bankruptcy" ? "✚💥 medical bankruptcy" : "✚ medical bill " + fmt$(e.amount), "#ff7f9f");
   }, e);
   spread(G("HUNGER"), T.life - 220, 200, (e) => floatAt(e, "🍞 hungry", "#ff9f7a", 10));
@@ -529,6 +530,12 @@ function scheduleEvents(events, handled) {
     if (k === "declare") { flash = 1; flashColor = "255,20,20"; banner("⚔ " + e.message, "#7a0d0d", "war between the villages"); }
     else if (k === "peace") { banner("🕊 " + e.message, "#2d4a2d", "the guns fall silent"); }
     else if (k === "incident") addFloat(BRIDGE.mid, BRIDGE.y - 60, "⚠ border incident", "#ffb070", 13, 2200);
+    else if (k === "raid" || k === "land_grab") {
+      const s = e.data.attacker, d = e.data.defender;
+      caravans.push({kind: "smuggle", t: 0, dur: 1300, from: s, label: k === "raid" ? "⚔ raiders" : "🚩 land grab"});
+      addFloat(BRIDGE[d], BRIDGE.y - 40, k === "raid" ? `⛏ −${Math.round(e.data.loot || 0)} resources` : "🚩 −1 parcel", "#ff8a50", 13, 2600);
+      burst(BRIDGE[d], BRIDGE.y, "#ff6030", 14);
+    }
     else if (k === "battle") { for (const vk of VK) { const x = BRIDGE[vk]; burst(x, BRIDGE.y, "#ff6030", 18); addFloat(x, BRIDGE.y - 30, `−${(e.data.losses || {})[vk] || 0} soldiers`, "#ff8080", 12); } }
   }, e);
   for (const e of G("MILITANCY")) at(T.life + 220, () => {
@@ -546,6 +553,10 @@ function scheduleEvents(events, handled) {
     else if (k === "tech_theft") caravans.push({kind: "smuggle", t: 0, dur: 1100, from: "capitalist", label: "📐 blueprints"});
     else if (k === "propaganda" || k === "active_measures") { const c = hallPoint(e.village); addFloat(c.x - 30, c.y + 110, (k === "propaganda" ? "📻 " : "🗞 ") + (k === "propaganda" ? "foreign broadcasts" : "fake stories planted"), "#aab0c4", 10, 2000); }
     else if (k === "secrets") floatZone(e.village, "faith", "🕵 military secrets leaked", "#aab0c4", 11);
+    else if (k === "mine_sabotage") { floatZone(e.village, "faith", `💥⛏ mine sabotaged (−${Math.round(e.amount || 0)} units)`, "#ff9040", 12, 2400); burstAt(e.village, "faith", "#ff9040", 16); }
+    else if (k === "exfiltrated") { caravans.push({kind: "smuggle", t: 0, dur: 1200, from: e.data.from, label: "🕵 exfiltrated"}); }
+    else if (k === "turned") floatAt(e, "🕵↩ turned: now a double agent", "#ffd060", 12);
+    else if (k === "recruit") floatAt(e, "🕵 recruited", "#aab0c4", 10);
   }, e);
   for (const e of G("MEDIA")) at(T.life + rand(0, 300), () => {
     const c = hallPoint(e.village), k = e.data.kind;
@@ -571,16 +582,24 @@ function scheduleEvents(events, handled) {
   for (const e of G("GLOBAL_SOUTH")) at(T.life + 360, () => addFloat(700, 520, `🌍 Global South wants ${e.data.demand}`, "#e0c050", 11, 2400), e);
   for (const e of G("LABOUR")) at(T.life + 380, () => {
     const k = e.data.kind;
+    if (k === "labour") { const c = hallPoint(e.village); addFloat(c.x - 60, c.y + 150, `📋 labour office: ${e.data.assigned} idlers sent to work`, "#ff9f6a", 11, 2000); return; }
     if (k === "reform") floatZone(e.village, "firms", "✊ unions win: shorter hours, safer work", "#ff9f6a", 12, 2400);
     else floatAt(e, k === "automation" ? "🤖 replaced by automation" : "🏭 leaves the farm for the factory", "#ff9f6a", 11);
   }, e);
   for (const e of G("INSTITUTION")) at(170, () => {
+    if (e.data.kind === "founded") { const c = hallPoint(e.village); addFloat(c.x - 60, c.y + 30, "🏛 founded: " + e.data.title, "#d8c8ff", 13, 3000); const h = sprites.get(e.data.head); if (h) flyTo(h, c, "#b8a0ff", 6, 900); return; }
     if (e.data.kind !== "council") { floatAt(e, "🏛 heads the " + e.data.title, "#b8a0ff", 11); return; }
     const c = hallPoint(e.village);
     (e.data.advice || []).forEach((a, i) => { const s = sprites.get(a.holder_id); if (s) { flyTo(s, c, "#b8a0ff", 4, 700 + i * 80); addFloat(s.x, s.y - 18, `${a.title.split(" ")[0]}: ${pct(a.tax)}`, "#b8a0ff", 10, 1800); } });
     addFloat(c.x - 50, c.y + 10, `🏛 tax council advises ${pct(e.data.advised)}`, "#d8c8ff", 12, 2400);
   }, e);
-  for (const e of G("FREEDOM")) at(T.life + 420, () => floatZone(e.village, "faith", `🤐 non-conformity tax: ${e.data.flagged} flagged`, "#9fe0b0", 11, 2200), e);
+  for (const e of G("FREEDOM")) at(T.life + 420, () => {
+    if (e.data.kind !== "review") return floatZone(e.village, "faith", `🤐 non-conformity tax: ${e.data.flagged} flagged`, "#9fe0b0", 11, 2200);
+    const c = hallPoint(e.village);
+    addFloat(c.x - 60, c.y + 70, `${e.data.after < e.data.before ? "🔒" : "🔓"} freedom ${pct(e.data.before)} → ${pct(e.data.after)}`, "#9fe0b0", 12, 2600);
+  }, e);
+  for (const e of G("BONDS")) at(200, () => { const c = hallPoint(e.village); addFloat(c.x - 60, c.y + 110, `🧾 state bond drive ${fmt$(e.amount)}`, "#d8c070", 11, 2200); }, e);
+  for (const e of G("PAYROLL")) at(190, () => { const c = hallPoint(e.village); addFloat(c.x - 50, c.y + 90, `💰 payroll $${Math.round(e.amount || 0)}`, "#e6c86e", 11, 2000); }, e);
   for (const e of G("MARRIAGE")) at(T.life + 300, () => { const a = sp(e), b = sprites.get(e.data.spouse); for (const s of [a, b]) if (s) addFloat(s.x, s.y - 20, "💍", "#ff9fd0", 14, 2000); if (a && b) flyTo(a, b, "#ff9fd0", 4, 800); }, e);
   for (const e of G("MARKETING")) at(T.life + 360, () => floatZone(e.village, "firms", `📣 ads $${e.data.spent} → sales $${e.data.sales}`, "#ffd060", 11, 2200), e);
   for (const e of G("POLLUTION")) at(T.life + 380, () => { flash = 0.5; flashColor = "90,90,40"; banner("🏭 " + e.message, "#3a3a10", "externality"); }, e);
@@ -593,7 +612,7 @@ function scheduleEvents(events, handled) {
   for (const e of G("SOCIETY")) at(T.life + 400, () => { flash = 0.8; flashColor = "120,0,40"; banner("⚠ " + e.message, "#4a0a20", "collapse warning"); }, e);
   for (const e of G("WINNER")) at(T.win, null, e);
   // Anything not choreographed above still reaches the feed.
-  const covered = new Set(["SHOCK","LEADER","COUP","PURGE","ELECTION","PLAN","CABINET","BUDGET","RATES","MAYOR","WORK","INNOVATE","REST","BLACK_MARKET","CRACKDOWN","STRIKE","LOBBY","MIGRATE","CAPTURE","PROFIT","LOAN","BANKRUPTCY","MONOPOLY","QUOTA","CORRUPTION","TAX","STIPEND","BAILOUT","BONUS","WELFARE","RENT","SHORTAGE","RATION","EVICTION","MEDICAL","HUNGER","BOYCOTT","BUBBLE","CRASH","TRADE","TARIFF","SMUGGLE","WINNER","BIRTH","INHERIT","DEATH",
+  const covered = new Set(["SHOCK","LEADER","COUP","PURGE","ELECTION","PLAN","CABINET","BUDGET","PAYROLL","BONDS","RATES","MAYOR","WORK","INNOVATE","REST","BLACK_MARKET","CRACKDOWN","STRIKE","LOBBY","MIGRATE","CAPTURE","PROFIT","LOAN","BANKRUPTCY","MONOPOLY","QUOTA","CORRUPTION","TAX","STIPEND","BAILOUT","BONUS","WELFARE","RENT","SHORTAGE","RATION","EVICTION","MEDICAL","HUNGER","BOYCOTT","BUBBLE","CRASH","TRADE","TARIFF","SMUGGLE","WINNER","BIRTH","INHERIT","DEATH",
     "WORSHIP","CHARITY","CONVERSION","LAND_GRAB","MAFIA_BUST","DEEP_STATE","ARMY","WAR","MILITANCY","COUNTER_TERROR","REVOLUTION","MINORITY","ESPIONAGE","MEDIA","OFFSHORE","TRADE_WAR","EXPANSION","TECH","GLOBAL_SOUTH","LABOUR","INSTITUTION","SOCIETY","FREEDOM","MARRIAGE","MARKETING","POLLUTION","RESOURCE"]);
   for (const e of events) {
     if (handled.has(e.agent_id) && ["BIRTH", "INHERIT", "DEATH"].includes(e.type)) continue;
@@ -983,14 +1002,18 @@ function renderPanels() {
   document.title = `Day ${state.day} · ${vname("socialist")} vs ${vname("capitalist")}`;
   renderShock();
   for (const [vk, id] of [["socialist", "taxS"], ["capitalist", "taxC"]]) {
-    const el = $(id), r = state.villages[vk].policy.tax_rate;
-    if (document.activeElement !== el) el.value = Math.round(r * 100);
-    $(id + "v").textContent = pct(r);
+    const v = state.villages[vk], r = v.policy.tax_rate, t = v.treasury_office || {};
+    $(id).value = Math.round(r * 100); $(id + "v").textContent = pct(r);
+    $(id + "box").title = `Decided by the village: ${t.treasurer || "the Treasurer"} (Treasurer) sets tax every budget day ` +
+      `on the tax council's advice. Public salary $${(t.salary ?? 0).toFixed(1)}/day for ${t.staff ?? 0} servants` +
+      (t.agencies && t.agencies.length ? `; founded: ${t.agencies.map(a => a.title).join(", ")}` : "");
   }
   for (const [vk, id] of [["socialist", "freeS"], ["capitalist", "freeC"]]) {
-    const el = $(id), f = state.villages[vk].freedom ?? 0.5;
-    if (document.activeElement !== el) el.value = Math.round(f * 100);
-    $(id + "v").textContent = pct(f);
+    const v = state.villages[vk], f = v.freedom ?? 0.5, base = v.treasury_office?.freedom_base ?? f;
+    $(id).value = Math.round(f * 100); $(id + "v").textContent = pct(f);
+    $(id + "box").title = `Decided by the village: the leader and Home Minister review freedom every budget day ` +
+      `(settled level ${pct(base)}). Unrest, militancy or war tighten it; calm loosens it` +
+      (vk === "capitalist" ? "; the constitution stops it falling below 50%." : ".");
   }
   if (presetsLoaded && state.presets) { $("presetS").value = state.presets.socialist; $("presetC").value = state.presets.capitalist; }
   const ms = state.villages.socialist.metrics, mc = state.villages.capitalist.metrics, w = state.winner;
@@ -1012,6 +1035,8 @@ function renderPanels() {
     ["Growth & family"], ["GDP growth (week on week)", "gdp_growth", v => (v > 0 ? "+" : "") + pct(v), 1], ["Population growth (30 days)", "population_growth", v => (v > 0 ? "+" : "") + pct(v), 1],
     ["Birth rate (per 100 people / 30 d)", "birth_rate", v => (+v).toFixed(1), 0], ["Fertility rate (per 100 adults 18–45 / 30 d)", "fertility_rate", v => (+v).toFixed(1), 0],
     ["Married adults", "married", pct, 0],
+    ["Treasury decisions"], ["Public salary ($/day)", "salary", v => "$" + (+v).toFixed(1), 0], ["Payroll paid today", "payroll", v => "$" + Math.round(v), 0],
+    ["Institutions founded", "agencies", v => v, 0],
     ["Resources & conflict"], ["Resource stockpile (units)", "reserves", v => Math.round(v), 1], ["Resources burnt per day", "resource_need", v => (+v).toFixed(1), 0],
     ["Resource shortfall (income hit)", "resource_shortfall", pct, -1], ["Pollution (unpriced cost)", "pollution", pct, -1],
     ["Freedom (legal autonomy)", "freedom", pct, 1], ["Personal independence", "independence", pct, 1], ["Critical thinking", "critical_thinking", pct, 1], ["Tech edge (army ×)", "tech", v => "×" + (1 + +v).toFixed(2), 1],
@@ -1205,22 +1230,6 @@ $("presetS").onchange = $("presetC").onchange = () => resetWorld(presetBody());
 document.querySelectorAll("#speed button").forEach(b => b.onclick = () => {
   speed = Number(b.dataset.s); document.querySelectorAll("#speed button").forEach(x => x.classList.toggle("on", x === b)); sendPlay();
 });
-for (const [vk, id] of [["socialist", "taxS"], ["capitalist", "taxC"]]) {
-  const el = $(id);
-  el.addEventListener("input", () => { $(id + "v").textContent = el.value + "%"; });
-  el.addEventListener("change", async () => {
-    try { const res = await api("/policy/tax", {village: vk, rate: Number(el.value) / 100}); state.villages[vk].policy = res.state.villages[vk].policy; setStatus(`${vname(vk)} tax overridden to ${pct(res.tax_rate)} (ministers review weekly)`); renderPanels(); el.blur(); }
-    catch (e) { setStatus(e.message, true); }
-  });
-}
-for (const [vk, id] of [["socialist", "freeS"], ["capitalist", "freeC"]]) {
-  const el = $(id);
-  el.addEventListener("input", () => { $(id + "v").textContent = el.value + "%"; });
-  el.addEventListener("change", async () => {
-    try { const res = await api("/policy/freedom", {village: vk, freedom: Number(el.value) / 100}); state.villages[vk].freedom = res.freedom; setStatus(`${vname(vk)} freedom set to ${pct(res.freedom)}`); renderPanels(); el.blur(); }
-    catch (e) { setStatus(e.message, true); }
-  });
-}
 document.addEventListener("keydown", (ev) => {
   if (["INPUT", "SELECT"].includes(ev.target.tagName)) return;
   if (ev.code === "Space") { ev.preventDefault(); playing = !playing; updatePlay(); }

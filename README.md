@@ -34,7 +34,7 @@ Agents are optionally driven by **open-weight LLM "brains"** (DeepSeek, Groq or 
 |---|---|---|
 | **Work and pay** | Quotas, rations, state housing, guaranteed jobs | Wages, profits, rent, unemployment, homelessness |
 | **Tax** | Enterprise levy, hidden turnover tax, small personal tax | Progressive income tax, lighter capital tax (partly deferred), VAT |
-| **Who decides tax** | The State Bank, Planning Committee, Price Committee and Party Secretariat advise; the Finance Minister blends that with the Party plan | The Reserve Bank, Budget Office, Revenue Service, Bankers' Association and Rating Agency advise; the Treasury blends that with the election mandate |
+| **Who decides tax** | The State Bank, Planning Committee, Price Committee and Party Secretariat advise; the State Treasurer (a loyal cadre) blends that with the Party plan | The Reserve Bank, Budget Office, Revenue Service, Bankers' Association and Rating Agency advise; the Treasurer (picked on skill) blends that with the election mandate |
 | **Power** | A General Secretary, purges and coups | Elections, lobbying and a Mayor |
 | **Typical failure** | Shortages, queues, black markets, rigidity | Booms and crashes, inequality, debt, lobbying |
 | **Freedom** | Low by default: independent thinkers pay a "non-conformity tax", and the plan can overrule people's choices | High by default: nobody overrules people's choices, but losing your income does |
@@ -125,7 +125,7 @@ Click any agent to see:
 ### Controls (top bar)
 - **Playback:** Play/Pause; speed 0.5×, 1×, 2× or 5×; Step 1 Day; +10 Days.
 - **Events and setup:** Trigger Shock, Reset, and a country preset for each side.
-- **Per-village sliders:** tax and freedom.
+- **Per-village gauges:** tax and freedom. Each village decides these itself: the Treasurer sets tax, and the leader and Home Minister set freedom. Hover a gauge to see who decided and why.
 - **Live Action Feed:** colour-coded badges for 70+ event types, with filters.
 
 ### Country presets: China vs India
@@ -158,16 +158,16 @@ Each topic lives in its own small module, and the engine only wires them togethe
 | Topic | Module | Highlights |
 |---|---|---|
 | Decisions | `actions.py`, `llm_agents.py` | Incentive-scored actions; optional LLM brains with memory, thoughts, own goals and owners' ad budgets |
-| Tax systems | `policy.py`, `institutions.py`, `cabinet.py` | Progressive, capital and VAT taxes against levy, turnover and personal tax; institution personas advise and ministers decide weekly |
+| Tax systems | `policy.py`, `institutions.py`, `cabinet.py`, `treasury.py` | Progressive, capital and VAT taxes against levy, turnover and personal tax; institution personas advise; each village's Treasurer sets tax and public salaries and founds new institutions |
 | Governance | `governance.py`, `cabinet.py`, `deep_state.py` | Party rule with coups and purges against elections and lobbying; ministers' competence; the deep state |
-| Living | `living.py` | Rations and state housing against rent, homelessness and medical debt |
+| Living | `living.py`, `command_economy.py`, `health.py` | Rations, state housing, compulsory labour and state bonds against rent, homelessness and medical debt; ageing bodies and illness |
 | Markets | `engine.py`, `trade.py`, `globalisation.py` | Banks, credit, inflation, share bubbles and crashes; trade, tariffs, embargoes and smuggling; offshoring |
 | Sectors and growth | `economy.py` | Output by sector; GDP and population growth; birth and fertility rates; marketing; pollution |
 | Family and ambition | `family.py` | Marriage, spouses supporting each other, births to couples; hunger to rule drives candidacies and coups |
-| Independence | `independence.py` | Economic, legal, critical-thinking and social pillars; non-conformity tax; Freedom sliders |
+| Independence | `independence.py` | Economic, legal, critical-thinking and social pillars; non-conformity tax; the leadership's weekly freedom review |
 | Faith | `religion.py` | Six major faiths, houses of worship, charity, conversion rackets, land mafia |
-| Nation and war | `nation.py`, `upheaval.py` | Nationalism, conservatism, imperialism; armies (at least 5 soldiers); wars, land, occupation; militancy from grievance; revolution and reform |
-| Cold war | `espionage.py`, `media.py` | 5 spies planted on each side; technology theft, leaks, sabotage; propaganda, bots, deepfakes; critical thinkers resist |
+| Nation and war | `nation.py`, `conflict.py`, `upheaval.py` | Nationalism, conservatism, imperialism; a will to rule (ambition, the ruler's hunger, lost land, scarce resources); arms races, raids, land grabs, wars with named goals, occupation; resource trade wars; militancy from grievance; revolution and reform |
+| Cold war | `espionage.py`, `media.py` | 5 spies planted on each side; intelligence that shapes war decisions; suspicion, going quiet, exfiltration, double agents; technology theft, leaks, mine sabotage; propaganda, bots, deepfakes; critical thinkers resist |
 | World | `world.py`, `resources.py` | Technology eras, cyberattacks, left–right politics, Global South, labour and automation, Marx vs Hayek gaps, fragility and collapse warnings; **finite resources → trade → bidding scramble → resource wars** |
 | Scoring | `metrics.py`, `verdict.py` | Gini, survival, free-riding; a balanced six-category verdict |
 
@@ -261,30 +261,32 @@ Details and examples are in [docs/API.md](docs/API.md).
 .venv/bin/python experiments.py  # planned-side tax sweep, 10%–90%, 100 days x 5 seeds
 ```
 
-Sample from `run.py`:
+Sample from `run.py` (selected rows):
 
 ```text
 After 30 days (seed 42)
 
 Metric                     Redwood Commons   Ironport Exchange
 --------------------------------------------------------------
-Population                              27                  33
-Daily earnings                        $105                $157
-Gini                                 0.338               0.761
-Survival rate                        87.9%               97.1%
-Free-rider (rest) %                  55.6%               24.2%
-Shortage index                       43.6%                0.0%
-Homeless                              0.0%                9.1%
+Population                              29                  31
+Daily earnings                        $236                 $94
+Gini                                 0.266               0.743
+Avg health                            87.7                76.6
+Survival rate                        90.6%               93.9%
+Free-rider (rest) %                  20.7%               40.0%
+Tax rate                               76%                 16%
+Stability                             78.6                25.0
+Homeless                              0.0%               29.0%
 ```
 
-Sample from `experiments.py` (survival and wealth crossovers as the planned tax rises):
+Sample from `experiments.py` (planned tax pinned at each rate; 100 days × 5 seeds):
 
 ```text
-  tax |  surv S  surv C |   wealth S   wealth C |  pop S  pop C
-  10% |   87.9%   88.6% |     33,986     22,296 |   45.8   51.8
-  50% |   89.4%   82.9% |     29,605     21,223 |   45.8   48.6
-  90% |   78.6%   89.0% |      6,589     26,794 |   31.6   54.6
-Wealth crossover: Redwood leads at 10%; flips at 60%->70% (Ironport leads from 70%)
+  tax |  surv S  surv C |   wealth S   wealth C |  pop S  pop C | S wins gini S
+  10% |   85.9%   77.0% |     29,461     23,881 |   45.2   44.4 |   43.8  0.198
+  50% |   80.9%   73.8% |     22,477     21,935 |   38.0   47.4 |   30.6  0.190
+  90% |   82.4%   77.4% |     11,975     27,253 |   36.2   51.2 |   14.2  0.338
+Survival crossover: none in range (Redwood leads at every rate)
 ```
 
 ---
@@ -302,6 +304,7 @@ app/
   policy.py        Tax systems and transfers (pluggable)
   institutions.py  Financial institutions and the tax council
   cabinet.py       Ministers and budget reviews
+  treasury.py      The Treasurer: tax, public salaries, new institutions
   governance.py    Party rule against elections
   …                one module per topic (see the table above)
   static/index.html  Self-contained Canvas UI, no build step

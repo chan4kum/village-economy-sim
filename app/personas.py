@@ -83,6 +83,9 @@ PERSONAS: dict[str, Persona] = {p.key: p for p in (
             work=1.0, risk=0.4, leisure=0.1, mobility=0.3, skill_mean=1.5, skill_sd=0.15, age_range=(45, 64), tax_pref=0.25,
             influence=1.5),
     # Institution personas: taken on by agents appointed to head a financial institution.
+    Persona("treasurer", "Treasurer", "💰", "Holds the purse: sets tax, pays public salaries, founds institutions.",
+            work=1.0, risk=0.3, leisure=0.1, mobility=0.2, skill_mean=1.4, skill_sd=0.15, age_range=(40, 64), tax_pref=0.40,
+            influence=1.4),
     Persona("budget_officer", "Budget Office Director", "🧮", "Fiscal watchdog: guards reserves and warns about deficits.",
             work=1.0, risk=0.3, leisure=0.1, mobility=0.3, skill_mean=1.4, skill_sd=0.15, age_range=(40, 64), tax_pref=0.35,
             influence=1.3),
@@ -117,7 +120,7 @@ PERSONA_MIX: dict[str, int] = {
 #: Personas that a child can grow into (ministers are appointed, not born).
 CABINET_PERSONAS = {"prime_minister", "home_minister", "foreign_minister", "economics_minister", "central_banker"}
 #: Personas of financial-institution heads (appointed, never born).
-INSTITUTION_PERSONAS = {"budget_officer", "tax_commissioner", "bank_lobbyist", "rating_analyst",
+INSTITUTION_PERSONAS = {"treasurer", "budget_officer", "tax_commissioner", "bank_lobbyist", "rating_analyst",
                         "state_planner", "price_controller", "party_ideologue"}
 
 RETIREMENT_AGE = 65.0

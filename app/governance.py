@@ -26,6 +26,7 @@ from .personas import get_persona
 
 PLAN_EVERY = 5
 ELECTION_EVERY = 7
+PLAN_LEAN_LEVY, PLAN_SHORTAGE_RELIEF = 0.06, 0.05
 ELECTION_LEGITIMACY = 6.0  # stability a fresh mandate restores
 PURGE_STABILITY = 25.0
 SHORTAGE_PURGE_DAYS = 3
@@ -93,10 +94,18 @@ def days_to_election(day: int) -> int:
     return ELECTION_EVERY - day % ELECTION_EVERY
 
 
+NORMAL_STABILITY, STABILITY_PULL, UNREST_CAP = 70.0, 0.05, 4.0
+
+
 def update_stability(village: Village, homeless_rate: float, unrest_events: int) -> None:
-    """Daily drift: calm days rebuild stability; shortages, homelessness and unrest erode it."""
-    village.stability = _clamp(village.stability + 1.5 - 12.0 * village.shortage_index
-                               - 10.0 * homeless_rate - 1.5 * unrest_events, 0.0, 100.0)
+    """Daily drift toward a normal level; shortages, homelessness and unrest push it down.
+
+    Societies neither stay perfectly calm nor stay collapsed: absent new trouble, stability
+    returns toward ``NORMAL_STABILITY``; one day's unrest costs at most ``UNREST_CAP``.
+    """
+    village.stability = _clamp(village.stability + STABILITY_PULL * (NORMAL_STABILITY - village.stability)
+                               - 12.0 * village.shortage_index - 10.0 * homeless_rate
+                               - min(UNREST_CAP, 1.0 * unrest_events), 0.0, 100.0)
 
 
 # --------------------------------------------------------------------------- #
@@ -188,9 +197,11 @@ class CentralCommittee:
         pop = max(1, len(village.alive_agents()))
         quota = max(1.0, ctx.output_per_worker * rng.uniform(0.75, 1.05))
         ration = 1.0 if village.treasury / pop >= ctx.living_cost else 0.85
+        # The plan's levy settles around the regime's norm: a bit higher in lean times, lower amid
+        # shortages (to keep workers working); it moves a third of the way each plan, so it cannot ratchet.
+        want = village.base_tax + (PLAN_LEAN_LEVY if ration < 1 else 0.0) - (PLAN_SHORTAGE_RELIEF if village.shortage_index > 0.2 else 0.0)
         base = village.tax_target if village.tax_target is not None else village.tax_rate
-        village.tax_target = _clamp(base + (0.03 if ration < 1 else 0.0) - (0.03 if village.shortage_index > 0.2 else 0.0),
-                                    *village.tax_band)
+        village.tax_target = _clamp(base + (want - base) / 3, *village.tax_band)
         village.plan = CentralPlan(quota, 0.5, ration, ctx.day, ctx.day + PLAN_EVERY - 1)
         who = village.leader.name if village.leader else "The Committee"
         return DayEvent(ctx.day, "PLAN", village.key,

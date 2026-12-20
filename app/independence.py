@@ -75,3 +75,37 @@ def independence_metrics(v: Village, living_cost: float) -> dict[str, float]:
     return {"freedom": round(v.freedom, 3),
             "independence": round(mean(pillars(a, v, living_cost)["overall"] for a in alive), 3),
             "critical_thinking": round(mean(a.epistemic for a in alive), 3)}
+
+
+def freedom_review(day: int, v: Village, command: bool, at_war: bool) -> list[DayEvent]:
+    """Budget-day decision by the leader and Home Minister: tighten under unrest, loosen when calm.
+
+    Planned: tightens fast (stability below 60, militancy, war), thaws slowly, never above its baseline + 0.1.
+    Market: emergency powers only for war or militancy, never below a constitutional floor of 0.5 (or its
+    baseline if lower), and rolled back toward the baseline in peace. A competent Home Minister moves faster.
+    """
+    from .cabinet import competence, holder  # local: cabinet is above this module in the dependency order
+
+    home = holder(v, "home_minister")
+    pace = 0.5 + 0.5 * min(1.0, competence(home))
+    before = v.freedom
+    if command:
+        unrest = at_war or v.insurgency > 0.2 or v.stability < 60
+        step = -0.05 if unrest else 0.02
+        v.freedom = max(0.05, min(v.freedom_base + 0.1, v.freedom + step * pace))
+    else:
+        unrest = at_war or v.insurgency > 0.3
+        floor = min(0.5, v.freedom_base)
+        if unrest:
+            v.freedom = max(floor, v.freedom - 0.03 * pace)
+        else:
+            gap = v.freedom_base - v.freedom
+            v.freedom += max(-0.03 * pace, min(0.03 * pace, gap))
+    v.freedom = round(v.freedom, 4)
+    if abs(v.freedom - before) < 1e-9:
+        return []
+    who = home.name if home else "The leadership"
+    why = "unrest" if unrest else ("calm" if command else "peace restores rights")
+    return [DayEvent(day, "FREEDOM", v.key, f"{who} {'tightened' if v.freedom < before else 'loosened'} freedoms "
+                     f"{before:.0%} -> {v.freedom:.0%} ({why})", home.id if home else None, who,
+                     data={"kind": "review", "before": before, "after": v.freedom, "reason": why})]

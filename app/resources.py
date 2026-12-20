@@ -41,6 +41,7 @@ class Commons:
 
     initial: float = WORLD_RESOURCES
     stock: float = WORLD_RESOURCES
+    export_ban: bool = False  # a resource trade war stops sales across the bridge
 
     def scarcity(self) -> float:
         return 1.0 - self.stock / self.initial if self.initial > 0 else 1.0
@@ -99,7 +100,7 @@ def consume(v: Village, gdp: float) -> float:
 
 def trade_resources(day: int, villages: dict[str, Village], commons: Commons, at_war: bool) -> list[DayEvent]:
     """A side with spare stock sells to a short side at the scarcity price (never across a front line)."""
-    if at_war:
+    if at_war or commons.export_ban:
         return []
     (k1, v1), (k2, v2) = villages.items()
     seller, buyer = (v1, v2) if v1.reserves - BUFFER_DAYS * v1.resource_need >= v2.reserves - BUFFER_DAYS * v2.resource_need \

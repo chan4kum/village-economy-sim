@@ -41,6 +41,7 @@ EVENT_TYPES: tuple[str, ...] = (
     "OFFSHORE", "TRADE_WAR",
     "TERRITORY", "MINORITY", "MEDIA",
     "TECH", "GLOBAL_SOUTH", "LABOUR", "INSTITUTION", "SOCIETY", "FREEDOM", "MARRIAGE", "MARKETING", "POLLUTION", "RESOURCE",
+    "PAYROLL", "BONDS",
 )
 
 #: Maximum number of personal events kept on each agent.
@@ -135,6 +136,10 @@ class Agent:
     ad_budget: float | None = None  # owner's own daily ad spend (LLM brains); None = rule of thumb
     medical_debt: float = 0.0
     insured: bool = False
+    bonds: float = 0.0          # compulsory state bonds held (planned savings drive)
+    illness_days: int = 0       # days left of an illness
+    suspicion: float = 0.0      # how close counter-intelligence is to a mole (0-1)
+    double_agent: bool = False  # a caught mole turned to feed lies back
 
     def remember(self, event: DayEvent) -> None:
         """Append an event to the agent's personal history, keeping it bounded."""
@@ -300,6 +305,10 @@ class Village:
     polarisation: float = 0.2
     tech: float = 0.0           # era x science multiplier on military strength
     freedom: float = 0.5        # legal autonomy: rights to move, speak, own (0 closed - 1 open)
+    freedom_base: float = 0.5   # the settled level (preset); the leader tightens or relaxes around it
+    salary: float = 0.0         # daily public salary the Treasurer set
+    payroll: float = 0.0        # paid to public servants today
+    agencies: dict[str, int] = field(default_factory=dict)  # institutions the Treasurer founded -> head id
     pollution: float = 0.0      # unpriced externality (0 clean - 1 choking)
     reserves: float = 0.0       # stockpile of strategic resources
     resource_need: float = 0.0  # units the economy burnt (wanted) yesterday
