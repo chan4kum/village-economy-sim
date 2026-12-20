@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.env.*
+!.env.example
+
+# Local build prompts (contain local paths)
+CLAUDE.md
+village prompt
+
+# OS clutter
+.DS_Store

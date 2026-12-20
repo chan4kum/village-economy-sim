@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Village Economy — Planned vs Market, live</title>
+<style>
+:root{
+  --bg:#0e1117; --panel:#161b24; --panel2:#1c2230; --line:#2a3142; --text:#e7eaf0; --muted:#8a93a8;
+  --soc:#e5534b; --cap:#4c9be8; --gold:#f2c14e; --green:#4cc38a; --amber:#f0a030; --violet:#b07cf0;
+  --cyan:#3cc7d6; --red:#ff6b6b;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:13px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,select,input{font:inherit;color:inherit}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:9px 14px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header h1{font-size:15px;margin:0 6px 0 0;font-weight:650;white-space:nowrap}
+header h1 .s{color:var(--soc)} header h1 .c{color:var(--cap)}
+.day{font-variant-numeric:tabular-nums;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-weight:600}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#555;margin-right:6px;vertical-align:0}
+.live.on{background:var(--green);box-shadow:0 0 0 0 rgba(76,195,138,.6);animation:beat 1.6s infinite}
+@keyframes beat{70%{box-shadow:0 0 0 7px rgba(76,195,138,0)}}
+.grp{display:flex;align-items:center;gap:6px}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#44506a;background:#232a3a}
+.btn.primary{background:#2a5f46;border-color:#3c8a65} .btn.primary.playing{background:#6b4a1d;border-color:#a0702b}
+.btn.warn{background:#4a3416;border-color:#8a6220} .btn.danger{background:#40202a;border-color:#7a3444}
+.btn:disabled{opacity:.5;cursor:default}
+.speed{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.speed button{background:var(--panel2);border:0;border-right:1px solid var(--line);padding:6px 8px;cursor:pointer}
+.speed button:last-child{border-right:0} .speed button.on{background:#34405a;font-weight:650}
+.tax,.preset{display:flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+.tax label,.preset label{font-size:12px;color:var(--muted)} .tax b{min-width:32px;text-align:right;font-variant-numeric:tabular-nums}
+.tax input{width:92px} .tax.soc input{accent-color:var(--soc)} .tax.cap input{accent-color:var(--cap)}
+.preset select{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:2px 4px;max-width:150px}
+.status{margin-left:auto;color:var(--muted);font-size:12px} .status.err{color:var(--red)}
+
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:12px;padding:12px}
+@media (max-width:1150px){.layout{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.world{position:relative;overflow:hidden;padding:0}
+#world{display:block;width:100%;aspect-ratio:1400/720;border-radius:12px}
+#shockBanner{position:absolute;bottom:62px;left:50%;transform:translateX(-50%);background:rgba(120,70,10,.92);border:1px solid var(--amber);color:#ffe3b0;padding:6px 14px;border-radius:10px;font-weight:600;display:none;white-space:nowrap}
+#shockBanner.on{display:block;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(240,160,48,.18)}}
+#bigBanner{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%) scale(.85);opacity:0;padding:12px 22px;border-radius:14px;font-weight:750;font-size:19px;letter-spacing:.3px;transition:opacity .3s,transform .3s;pointer-events:none;text-align:center;max-width:80%;box-shadow:0 8px 30px rgba(0,0,0,.55)}
+#bigBanner.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#bigBanner small{display:block;font-size:12px;font-weight:500;opacity:.85;margin-top:3px}
+#winnerBanner{position:absolute;top:8px;left:50%;transform:translateX(-50%);opacity:0;padding:4px 12px;border-radius:999px;font-weight:650;font-size:12px;transition:opacity .35s;pointer-events:none;white-space:nowrap}
+#winnerBanner.on{opacity:1}
+.legend{display:flex;flex-wrap:wrap;gap:10px;padding:7px 12px;color:var(--muted);font-size:11.5px;border-top:1px solid var(--line)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+
+.side{display:flex;flex-direction:column;gap:12px;min-height:0}
+.inspector{padding:11px 13px;min-height:150px}
+.thought{color:#c9b8ff;font-size:11.5px}
+.thought-box{margin:7px 0;padding:7px 9px;border-radius:8px;background:rgba(201,184,255,.12);color:#e3d9ff;font-style:italic;font-size:12.5px}
+.inspector h3{margin:0 0 3px;font-size:15px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.muted{color:var(--muted)}
+.kv{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:2px 10px;margin:7px 0;font-variant-numeric:tabular-nums;font-size:12px}
+.kv span:nth-child(odd){color:var(--muted)}
+.bar{height:5px;background:#2a3142;border-radius:4px;overflow:hidden;margin-top:3px}
+.bar>div{height:100%;border-radius:4px}
+.hist{margin:6px 0 0;padding:0;list-style:none;font-size:12px}
+.hist li{padding:3px 0;border-top:1px dashed var(--line);display:flex;gap:6px;align-items:baseline}
+.feedwrap{display:flex;flex-direction:column;min-height:0;flex:1}
+.feedhead{padding:9px 12px 5px;display:flex;justify-content:space-between;align-items:center}
+h2{font-size:12.5px;margin:0;font-weight:650;letter-spacing:.3px;text-transform:uppercase;color:#c9cfdb}
+.filters{display:flex;flex-wrap:wrap;gap:3px;padding:0 10px 7px}
+.filters .g{width:100%;font-size:10px;color:var(--muted);margin-top:3px;cursor:pointer;user-select:none}
+.filters button{font-size:9.5px;padding:1px 6px;border-radius:999px;border:1px solid transparent;cursor:pointer;opacity:.35;color:#0e1117}
+.filters button.on{opacity:1}
+#feed{overflow-y:auto;height:390px;padding:0 8px 8px;font-size:12px}
+.ev{display:flex;gap:6px;align-items:baseline;padding:2px 4px;border-radius:6px;animation:fadein .3s}
+.ev[data-a]{cursor:pointer} .ev[data-a]:hover{background:var(--panel2)}
+.ev .d{color:var(--muted);font-variant-numeric:tabular-nums;min-width:30px}
+.ev .vd{width:7px;height:7px;border-radius:50%;flex:none;transform:translateY(-1px)}
+@keyframes fadein{from{opacity:0;transform:translateX(6px)}to{opacity:1}}
+.badge{font-size:9px;font-weight:700;letter-spacing:.3px;padding:1px 5px;border-radius:999px;flex:none;color:#0e1117}
+
+.bottom{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(0,1fr);gap:12px;padding:0 12px 14px}
+@media (max-width:1150px){.bottom{grid-template-columns:1fr}}
+.panel{padding:11px 13px}
+.winner{margin:7px 0 8px;padding:7px 10px;border-radius:9px;font-weight:650;background:var(--panel2);border:1px solid var(--line)}
+table.score{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:12px}
+table.score th,table.score td{padding:3px 6px;text-align:right;border-bottom:1px solid var(--line)}
+table.score th:first-child,table.score td:first-child{text-align:left;color:var(--muted);font-weight:500}
+table.score th.s{color:var(--soc)} table.score th.c{color:var(--cap)}
+table.score td.best{color:var(--green);font-weight:650}
+table.score tr.sec td{color:#c9cfdb;font-weight:650;text-transform:uppercase;font-size:10.5px;letter-spacing:.4px;padding-top:8px;text-align:left}
+canvas.chart{width:100%;height:170px;display:block;margin-top:6px}
+.verdict{margin-top:6px;font-size:12px}
+.verdict .sum{padding:7px 9px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);margin-bottom:6px}
+.cab{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;font-size:11.5px}
+.cab div b{display:block;margin-bottom:3px}
+.cab ul{list-style:none;margin:0;padding:0} .cab li{padding:2px 0;border-top:1px dashed var(--line)}
+.note{font-size:11px;color:var(--muted);margin-top:6px}
+kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="s" id="nameS">Redwood Commons</span> <span class="muted">vs</span> <span class="c" id="nameC">Ironport Exchange</span></h1>
+  <div class="day"><span class="live" id="liveDot"></span><span id="dayLabel">Day 0</span></div>
+  <div class="grp">
+    <button class="btn primary" id="playBtn" title="Space">▶ Play</button>
+    <div class="speed" id="speed"><button data-s="0.5">0.5x</button><button data-s="1" class="on">1x</button><button data-s="2">2x</button><button data-s="5">5x</button></div>
+  </div>
+  <div class="grp">
+    <button class="btn" id="stepBtn" title="Right arrow">Step 1 Day</button>
+    <button class="btn" id="step10Btn">+10 Days</button>
+    <button class="btn warn" id="shockBtn">⚡ Shock</button>
+    <button class="btn danger" id="resetBtn">↺ Reset</button>
+  </div>
+  <div class="preset"><label for="presetS">Planned</label><select id="presetS"></select><label for="presetC">Market</label><select id="presetC"></select></div>
+  <div class="tax soc" title="Overrides the Finance Minister until the next budget review"><label for="taxS">Plan tax</label><input type="range" id="taxS" min="0" max="95" step="1"><b id="taxSv">–</b></div>
+  <div class="tax cap" title="Overrides the Treasury Secretary until the next budget review"><label for="taxC">Market tax</label><input type="range" id="taxC" min="0" max="95" step="1"><b id="taxCv">–</b></div>
+  <div class="tax soc" title="Legal autonomy: rights to move, speak and own. Low freedom charges independent minds a non-conformity tax; high freedom rewards risky ideas"><label for="freeS">Plan freedom</label><input type="range" id="freeS" min="0" max="100" step="1"><b id="freeSv">–</b></div>
+  <div class="tax cap" title="Legal autonomy: rights to move, speak and own. Low freedom charges independent minds a non-conformity tax; high freedom rewards risky ideas"><label for="freeC">Market freedom</label><input type="range" id="freeC" min="0" max="100" step="1"><b id="freeCv">–</b></div>
+  <div class="status" id="status">connecting…</div>
+</header>
+
+<div class="layout">
+  <div class="card world">
+    <canvas id="world" aria-label="Animated world of both villages"></canvas>
+    <div id="winnerBanner"></div>
+    <div id="bigBanner"></div>
+    <div id="shockBanner"></div>
+    <div class="legend">
+      <span><i style="background:var(--soc)"></i>planned-economy citizen</span>
+      <span><i style="background:var(--cap)"></i>market citizen</span>
+      <span>👑 leader · 🎖 minister · ★ cadre · 💼 capitalist · 🔑 landlord · ⛺ homeless · ✚ medical debt</span>
+      <span><i style="background:var(--amber)"></i>tax/rent</span><span><i style="background:#8fd694"></i>stipend</span>
+      <span><i style="background:#5aa0ff"></i>loan</span><span><i style="background:#fff"></i>ballot</span>
+      <span class="muted">Click an agent · <kbd>Space</kbd> play · <kbd>→</kbd> step</span>
+    </div>
+  </div>
+  <div class="side">
+    <div class="card inspector" id="inspector"><h3>Agent inspector</h3><div class="muted">Click any agent (or a feed entry) to see role, office, debt, loyalty, housing and recent events.</div></div>
+    <div class="card feedwrap">
+      <div class="feedhead"><h2>Live action feed</h2><span class="muted" id="feedCount">0 events</span></div>
+      <div class="filters" id="filters"></div>
+      <div id="feed"></div>
+    </div>
+  </div>
+</div>
+
+<div class="bottom">
+  <div class="card panel"><h2>Scoreboard</h2><div class="winner" id="winnerBox">No days played yet.</div><table class="score" id="score"></table></div>
+  <div class="card panel"><h2>Day-100 verdict</h2><div class="verdict" id="verdict"></div><h2 style="margin-top:10px">Cabinets</h2><div class="cab" id="cabinet"></div><h2 style="margin-top:10px">Financial institutions · tax council</h2><div class="cab" id="institutions"></div><div class="note" id="presetNote"></div></div>
+  <div class="card panel"><h2>GDP per day</h2><canvas class="chart" id="chartGdp"></canvas><h2 style="margin-top:8px">Private wealth</h2><canvas class="chart" id="chartWealth"></canvas></div>
+</div>
+
+<script>
+"use strict";
+/* ==========================================================================
+   Layout: logical canvas 1400 x 720, scaled to fit.
+   ========================================================================== */
+const W = 1400, H = 720, VK = ["socialist", "capitalist"];
+const VCOL = {socialist: "#e5534b", capitalist: "#4c9be8"};
+const SOC_Z = {
+  factory: {x: 12,  y: 64,  w: 300, h: 236, label: "State Factory",      icon: "🏭", fill: "rgba(200,80,60,.13)"},
+  party:   {x: 324, y: 64,  w: 284, h: 176, label: "Party Hall",         icon: "★",  fill: "rgba(229,83,75,.17)", foot: 62},
+  alley:   {x: 324, y: 252, w: 284, h: 134, label: "Black Market Alley", icon: "🕵️", fill: "rgba(120,90,160,.15)"},
+  ration:  {x: 12,  y: 312, w: 300, h: 118, label: "Ration Queue",       icon: "🍞", fill: "rgba(240,160,48,.11)", info: true},
+  housing: {x: 12,  y: 442, w: 300, h: 196, label: "State Housing",      icon: "🏢", fill: "rgba(122,167,255,.10)"},
+  faith:   {x: 324, y: 398, w: 284, h: 128, label: "Faith, Nation & Shadows", icon: "🛕", fill: "rgba(240,200,120,.08)", info: true},
+  grave:   {x: 324, y: 532, w: 284, h: 106, label: "Graveyard",          icon: "⚰",  fill: "rgba(150,150,160,.09)"},
+};
+const mirror = (z, extra) => ({...z, x: W - z.x - z.w, ...extra});
+const CAP_Z = {
+  firms:  mirror(SOC_Z.factory, {label: "Private Firms",   icon: "🏢", fill: "rgba(76,155,232,.12)"}),
+  hall:   mirror(SOC_Z.party,   {label: "City Hall",       icon: "🏛", fill: "rgba(76,155,232,.17)", foot: 62}),
+  lab:    mirror(SOC_Z.alley,   {label: "Innovation Lab",  icon: "🔬", fill: "rgba(242,193,78,.12)"}),
+  bank:   mirror(SOC_Z.ration,  {label: "Bank & Exchange", icon: "🏦", fill: "rgba(90,160,255,.11)", info: true}),
+  rental: {x: 1088, y: 442, w: 184, h: 196, label: "Rental Housing", icon: "🏘", fill: "rgba(122,167,255,.10)"},
+  camp:   {x: 1278, y: 442, w: 110, h: 196, label: "Homeless",       icon: "⛺", fill: "rgba(160,110,70,.14)"},
+  faith:  mirror(SOC_Z.faith,   {}),
+  grave:  mirror(SOC_Z.grave,   {}),
+};
+const FAITH_UI = {hinduism: ["🛕", "Hindu", "Temple"], islam: ["🕌", "Muslim", "Mosque"], christianity: ["⛪", "Christian", "Church"],
+                  buddhism: ["☸️", "Buddhist", "Vihara"], sikhism: ["🪯", "Sikh", "Gurdwara"], judaism: ["🕍", "Jewish", "Synagogue"],
+                  none: ["·", "Non-religious", ""]};
+const ZONES = {socialist: SOC_Z, capitalist: CAP_Z};
+for (const vk of VK) for (const [k, z] of Object.entries(ZONES[vk])) z.key = k;
+const HALL = {socialist: "party", capitalist: "hall"};
+const BRIDGE = {y: 338, socialist: 640, capitalist: 760, mid: 700};
+const T = {act: 0, fx: 620, econ: 1000, tax: 1250, give: 1650, life: 2050, win: 2750, end: 3300};
+const WALK = 240, MAX_PARTICLES = 32;
+const ACTION_LABEL = {work_hard: "WORK", innovate: "INNOVATE", rest: "REST", black_market: "BLACK MARKET",
+                      strike: "STRIKE", lobby: "LOBBY", defect_or_migrate: "MIGRATE"};
+const ACTION_TYPE = {work_hard: "WORK", innovate: "INNOVATE", rest: "REST", black_market: "BLACK_MARKET",
+                     strike: "STRIKE", lobby: "LOBBY", defect_or_migrate: "MIGRATE"};
+const ACTION_TYPE_SET = new Set(Object.values(ACTION_TYPE));
+const TYPE_GROUPS = {
+  Actions: {WORK: "#4cc38a", INNOVATE: "#f2c14e", REST: "#7aa7ff", BLACK_MARKET: "#a48ad6", STRIKE: "#ff8f5a", LOBBY: "#d9b25c", MIGRATE: "#b07cf0"},
+  Money: {TAX: "#f0a030", STIPEND: "#8fd694", BAILOUT: "#3cc7d6", BONUS: "#ffd76a", WELFARE: "#6fe3d1", RENT: "#e0a060", PROFIT: "#9fd36a", LOAN: "#5aa0ff"},
+  Power: {LEADER: "#ff7b72", COUP: "#ff4040", PURGE: "#c0303a", ELECTION: "#ffffff", CABINET: "#e8c3ff", BUDGET: "#c8d36a", RATES: "#7fd3ff", PLAN: "#ffab91", MAYOR: "#e0a8ff", CORRUPTION: "#c9a227"},
+  Hardship: {HUNGER: "#ff9f7a", SHORTAGE: "#ff6b6b", RATION: "#e6c08a", EVICTION: "#d98b5f", MEDICAL: "#ff7f9f", BANKRUPTCY: "#ff5555", CRACKDOWN: "#ff3b6b", CAPTURE: "#e05050", BOYCOTT: "#ff9a3c"},
+  Markets: {QUOTA: "#d0a070", BUBBLE: "#ffd166", CRASH: "#ff3030", MONOPOLY: "#f5c542", TRADE: "#5ed6a0", TARIFF: "#a8c06a", SMUGGLE: "#c58af0", INHERIT: "#f2d48e"},
+  Life: {BIRTH: "#f78fb3", DEATH: "#b9bfcc", SHOCK: "#ff8a3d", WINNER: "#ffffff"},
+  "Faith & Crime": {WORSHIP: "#f7d58a", CHARITY: "#ffe6a0", CONVERSION: "#d9a0ff", LAND_GRAB: "#c0603a", MAFIA_BUST: "#6fb3ff", DEEP_STATE: "#9aa0c0"},
+  "Nation & War": {ARMY: "#8fa07a", WAR: "#ff2a2a", MILITANCY: "#ff5f1f", COUNTER_TERROR: "#4f8fd6", REVOLUTION: "#ff3d6e", MINORITY: "#d68ac8", TERRITORY: "#a0c878"},
+  "Cold war": {ESPIONAGE: "#aab0c4", MEDIA: "#7ad0e8", OFFSHORE: "#c8a060", TRADE_WAR: "#e07a3a", EXPANSION: "#e8b04a"},
+  World: {TECH: "#7fe0ff", GLOBAL_SOUTH: "#e0c050", LABOUR: "#ff9f6a", INSTITUTION: "#b8a0ff", SOCIETY: "#ff6080", FREEDOM: "#9fe0b0", MARRIAGE: "#ff9fd0", MARKETING: "#ffd060", POLLUTION: "#a0a070", RESOURCE: "#d8a050"},
+};
+const TYPE_COLOR = Object.assign({}, ...Object.values(TYPE_GROUPS));
+const DEFAULT_HIDDEN = ["TAX", "PROFIT", "RATION", "RENT", "WORSHIP", "ARMY"];
+
+/* ==========================================================================
+   State
+   ========================================================================== */
+let state = null, speed = 1, playing = false, busy = false;
+let clock = 0, dayStart = 0, dayEnd = 0, queue = [];
+const sprites = new Map();
+let particles = [], floats = [], sparks = [], rings = [], caravans = [];
+const glow = {socialist: 0, capitalist: 0};
+let selectedId = null, hoverId = null, feedTotal = 0, flash = 0, flashColor = "255,230,180";
+let ledger = null;  // fake-ledger flicker {reported, actual, until}
+const hidden = new Set(DEFAULT_HIDDEN);
+const rain = Array.from({length: 150}, () => ({x: Math.random() * W, y: Math.random() * H, v: 300 + Math.random() * 300}));
+let ws = null, wsReady = false, presetsLoaded = false;
+const bannerQ = [];
+
+const $ = (id) => document.getElementById(id);
+const canvas = $("world"), ctx = canvas.getContext("2d");
+const rand = (a, b) => a + Math.random() * (b - a);
+const fmt$ = (n) => (n < 0 ? "-$" : "$") + (Math.abs(n) >= 1000 ? (Math.abs(n) / 1000).toFixed(1) + "k" : Math.round(Math.abs(n)));
+const pct = (x, d = 0) => (x * 100).toFixed(d) + "%";
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const pretty = (s) => String(s || "").replace(/_/g, " ");
+const vname = (vk) => state ? state.villages[vk].name : vk;
+
+/* ==========================================================================
+   Transport: WebSocket stream with HTTP fallback
+   ========================================================================== */
+async function api(path, body) {
+  const opts = body === undefined ? {method: ["/state", "/presets"].includes(path) ? "GET" : "POST"} :
+    {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)};
+  const res = await fetch(path, opts);
+  if (!res.ok) { let d = ""; try { d = (await res.json()).detail; } catch (_) {} throw new Error(`${path} → HTTP ${res.status} ${d || ""}`); }
+  return res.json();
+}
+function setStatus(msg, err) { const s = $("status"); s.textContent = msg; s.className = "status" + (err ? " err" : ""); }
+const daysPerSec = () => speed * 1000 / T.end;
+
+function connectWS() {
+  try { ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws"); }
+  catch (e) { wsReady = false; return; }
+  ws.onopen = () => { wsReady = true; $("liveDot").classList.add("on"); sendPlay(); setStatus(playing ? "live stream — auto-playing" : "live stream connected"); };
+  ws.onmessage = (m) => {
+    const msg = JSON.parse(m.data);
+    if (msg.kind === "error") return setStatus(msg.error, true);
+    if (msg.kind !== "state") return;
+    const st = msg.state;
+    if (!state || st.day < state.day || st.day === state.day) receive(st, false);
+    else receive(st, true);
+    busy = false; setButtons();
+  };
+  ws.onclose = () => { wsReady = false; $("liveDot").classList.remove("on"); setStatus("stream lost — reconnecting (HTTP fallback meanwhile)", true); setTimeout(connectWS, 1500); };
+}
+function wsSend(obj) { if (wsReady) { ws.send(JSON.stringify(obj)); return true; } return false; }
+function sendPlay() { wsSend(playing ? {cmd: "play", speed: daysPerSec()} : {cmd: "pause"}); }
+
+async function doStep(days) {
+  if (busy) return;
+  busy = true; setButtons();
+  if (wsSend({cmd: "step", days})) return;  // reply arrives via onmessage
+  try { receive(await api(days === 1 ? "/step" : `/step/${days}`), true); }
+  catch (e) { setStatus(e.message, true); playing = false; updatePlay(); }
+  busy = false; setButtons();
+}
+const brainOf = new Map();  // agent id -> "provider:model" that chose their latest action (LLM brains)
+function receive(st, animate) {
+  if (state && st.day < state.day) { clearWorld(); brainOf.clear(); }
+  let llm = 0;
+  for (const e of st.events || []) if (e.agent_id != null && e.data && e.data.brain) { brainOf.set(e.agent_id, e.data.brain); llm++; }
+  for (const e of st.events || []) if (e.agent_id != null && ACTION_TYPE_SET.has(e.type) && !(e.data && e.data.brain)) brainOf.delete(e.agent_id);
+  applyState(st, animate);
+  const b = st.brains, brainTxt = b ? ` · 🧠 ${llm} LLM choices · ${b.stats.calls} calls${b.stats.errors ? `, ${b.stats.errors} errors` : ""}` : " · rule-based";
+  if (animate) setStatus(`day ${st.day}: ${(st.events || []).length} events${brainTxt}${wsReady ? " · live" : ""}`);
+}
+
+/* ==========================================================================
+   Scheduler
+   ========================================================================== */
+function at(t, fn, feedEv) { queue.push({t: dayStart + t, fn, feedEv}); }
+function runQueue() {
+  if (!queue.length) return;
+  queue.sort((a, b) => a.t - b.t);
+  while (queue.length && queue[0].t <= clock) { const q = queue.shift(); if (q.feedEv) addFeed(q.feedEv); if (q.fn) q.fn(); }
+}
+function flush() {
+  queue.sort((a, b) => a.t - b.t);
+  for (const q of queue) if (q.feedEv) addFeed(q.feedEv);
+  queue = [];
+  for (const s of sprites.values()) {
+    if (s.path.length) { const l = s.path[s.path.length - 1]; s.x = l.x; s.y = l.y; s.path = []; }
+    if (s.onArrive) { s.onArrive(); s.onArrive = null; }
+    s.trailOn = false; if (s.mode === "dying") s.mode = "tomb"; s.alpha = s.targetAlpha = 1;
+  }
+  particles = []; sparks = []; caravans = [];
+}
+const dayDone = () => !queue.length && clock >= dayEnd;
+function clearWorld() {
+  sprites.clear(); particles = []; floats = []; sparks = []; rings = []; caravans = []; queue = []; bannerQ.length = 0;
+  $("feed").innerHTML = ""; feedTotal = 0; selectedId = null; ledger = null;
+  $("inspector").innerHTML = `<h3>Agent inspector</h3><div class="muted">Click any agent to inspect.</div>`;
+}
+
+/* ==========================================================================
+   Placement
+   ========================================================================== */
+function gridSlots(zone, n) {
+  const ix = zone.x + 10, iy = zone.y + 30, iw = zone.w - 20, ih = zone.h - 40 - (zone.foot || 0);
+  const cols = Math.max(1, Math.ceil(Math.sqrt(n * iw / ih))), rows = Math.max(1, Math.ceil(n / cols));
+  const cw = iw / cols, ch = ih / rows, scale = Math.max(0.5, Math.min(1, Math.min(cw / 42, ch / 40)));
+  const out = [];
+  for (let i = 0; i < n; i++) out.push({x: ix + (i % cols + 0.5) * cw, y: iy + (Math.floor(i / cols) + 0.5) * ch, scale, labels: cw >= 44 && ch >= 38});
+  return out;
+}
+const zc = (vk, z) => { const q = ZONES[vk][z]; return {x: q.x + q.w / 2, y: q.y + (q.h - (q.foot || 0)) / 2 + 10}; };
+const hallPoint = (vk) => { const q = ZONES[vk][HALL[vk]]; return {x: q.x + q.w - 46, y: q.y + 16}; };
+function zoneFor(a, st) {
+  const v = st.villages[a.village], leader = v.governance && v.governance.leader;
+  const official = a.office || (leader && leader.agent_id === a.id);
+  if (a.village === "socialist") {
+    if (official) return "party";
+    return {black_market: "alley", rest: "housing", lobby: "party"}[a.last_action] || "factory";
+  }
+  if (official) return "hall";
+  if (a.last_action === "innovate") return "lab";
+  if (a.last_action === "lobby") return "hall";
+  if (a.last_action === "rest" || !a.housed && a.role === "worker" && a.last_action !== "work_hard" && a.last_action !== "strike")
+    return a.housed ? "rental" : "camp";
+  return "firms";
+}
+function makeSprite(a, x, y) {
+  return {id: a.id, a, x, y, tx: x, ty: y, path: [], alpha: 1, targetAlpha: 1, trail: [], trailOn: false,
+          mode: "alive", scale: 1, labels: true, pulse: 0, bob: Math.random() * 6, shake: 0};
+}
+
+/* ==========================================================================
+   Apply a new day
+   ========================================================================== */
+function applyState(st, animate) {
+  flush();
+  state = st;
+  dayStart = clock; dayEnd = clock + (animate ? T.end : 0);
+  const events = st.events || [];
+  const alive = new Map(), grave = new Map();
+  for (const vk of VK) { for (const a of st.villages[vk].agents) alive.set(a.id, a); for (const g of st.villages[vk].graveyard) grave.set(g.id, g); }
+  const arrive = new Map(), deaths = new Map(), born = new Map(), captured = new Set();
+  for (const e of events) {
+    if (e.type === "MIGRATE" && e.data && e.data.phase === "arrive") arrive.set(e.agent_id, e);
+    if (e.type === "DEATH") deaths.set(e.agent_id, e);
+    if (e.type === "BIRTH" || e.type === "INHERIT") born.set(e.agent_id, e);
+    if (e.type === "CAPTURE") captured.add(e.agent_id);
+  }
+  const slot = new Map();
+  for (const vk of VK) {
+    const groups = {};
+    for (const a of st.villages[vk].agents) (groups[zoneFor(a, st)] ||= []).push(a);
+    for (const [z, list] of Object.entries(groups)) {
+      list.sort((p, q) => p.id - q.id);
+      gridSlots(ZONES[vk][z], list.length).forEach((s, i) => slot.set(list[i].id, s));
+    }
+    const tombs = st.villages[vk].graveyard;
+    const ts = gridSlots(ZONES[vk].grave, Math.max(tombs.length, 1));
+    tombs.forEach((g, i) => slot.set(g.id, ts[i]));
+  }
+  for (const id of [...sprites.keys()]) if (!alive.has(id) && !grave.has(id)) sprites.delete(id);
+
+  for (const a of alive.values()) {
+    const fin = slot.get(a.id);
+    let s = sprites.get(a.id);
+    const isBorn = animate && born.has(a.id);
+    if (!s) { s = makeSprite(a, fin.x, fin.y); sprites.set(a.id, s); if (isBorn) s.alpha = s.targetAlpha = 0; }
+    s.a = a; s.mode = "alive"; s.scale = fin.scale; s.labels = fin.labels;
+    if (!animate) { s.x = s.tx = fin.x; s.y = s.ty = fin.y; s.path = []; s.alpha = s.targetAlpha = 1; continue; }
+    const mig = arrive.get(a.id);
+    if (mig) {
+      const from = mig.data.from, to = mig.data.to;
+      s.tx = BRIDGE[from] + (from === "socialist" ? -18 : 18); s.ty = BRIDGE.y + rand(-12, 12); s.trailOn = true;
+      at(T.life + rand(0, 200), () => {
+        s.trailOn = true;
+        s.path = [{x: BRIDGE[from], y: BRIDGE.y + rand(-5, 5)}, {x: BRIDGE.mid, y: BRIDGE.y + rand(-6, 6)},
+                  {x: BRIDGE[to], y: BRIDGE.y + rand(-5, 5)}, {x: fin.x, y: fin.y}];
+        s.tx = fin.x; s.ty = fin.y;
+        addFloat(BRIDGE.mid, BRIDGE.y - 26, (from === "socialist" ? "🏃 defects: " : "🎫 moves: ") + a.name, "#c9a7ff", 13);
+      }, mig);
+      at(T.end + 900, () => { s.trailOn = false; });
+    } else if (a.last_action === "defect_or_migrate") {
+      s.tx = BRIDGE[a.village] + (a.village === "socialist" ? -20 : 20); s.ty = BRIDGE.y + rand(-14, 14);
+      at(T.life, () => {
+        if (captured.has(a.id)) {
+          s.shake = 1; rings.push({x: BRIDGE.socialist, y: BRIDGE.y, t: 0, dur: 900, color: "#ff4040"});
+          addFloat(BRIDGE.socialist, BRIDGE.y - 30, "🚧 captured: " + a.name, "#ff8080", 13);
+          s.path = [{x: BRIDGE.socialist - 10, y: BRIDGE.y}, {x: fin.x, y: fin.y}];
+        } else { s.tx = fin.x; s.ty = fin.y; }
+      });
+    } else { s.tx = fin.x; s.ty = fin.y; }
+    if (isBorn) {
+      const ev = born.get(a.id), heir = ev.type === "INHERIT", col = heir ? "#f2d48e" : "#4cc38a";
+      s.x = s.tx; s.y = s.ty;
+      at(T.life + rand(0, 250), () => {
+        s.targetAlpha = 1; s.pulse = 1;
+        rings.push({x: s.x, y: s.y, t: 0, dur: 1300, color: col}, {x: s.x, y: s.y, t: -300, dur: 1300, color: col});
+        addFloat(s.x, s.y - 18, heir ? "📜 heir" : "👶 born", col, 13);
+      }, ev);
+    }
+  }
+  for (const g of grave.values()) {
+    const tomb = slot.get(g.id);
+    let s = sprites.get(g.id);
+    const dEv = deaths.get(g.id);
+    if (animate && dEv && s) {
+      s.a = g;
+      at(T.life + rand(0, 300), () => {
+        s.mode = "dying"; addFloat(s.x, s.y - 16, "✝ " + (g.death_cause || "died"), "#d0d4de", 13);
+        rings.push({x: s.x, y: s.y, t: 0, dur: 900, color: "#ff6b6b"});
+        s.path = [{x: tomb.x, y: tomb.y}]; s.tx = tomb.x; s.ty = tomb.y; s.onArrive = () => { s.mode = "tomb"; };
+      }, dEv);
+    } else {
+      if (!s) { s = makeSprite(g, tomb.x, tomb.y); sprites.set(g.id, s); }
+      s.a = g; s.mode = "tomb"; s.x = s.tx = tomb.x; s.y = s.ty = tomb.y; s.path = [];
+      if (animate && dEv) at(T.life, null, dEv);
+    }
+    s.scale = tomb.scale; s.labels = tomb.labels;
+  }
+  if (animate) scheduleEvents(events, new Set([...arrive.keys(), ...deaths.keys(), ...born.keys()]));
+  else for (const e of events) addFeed(e);
+  renderPanels();
+  if (animate) at(T.win, () => showWinner());
+}
+
+/* ==========================================================================
+   Event choreography
+   ========================================================================== */
+function scheduleEvents(events, handled) {
+  const groups = {};
+  for (const e of events) (groups[e.type] ||= []).push(e);
+  const G = (t) => groups[t] || [];
+  const spread = (list, base, width, fn) => list.forEach((e, i) => at(base + (list.length > 1 ? i / (list.length - 1) * width : 0), fn ? () => fn(e, i) : null, e));
+  const sample = (list) => { const keep = new Set(); for (const vk of VK) { const m = list.filter(e => e.village === vk), k = Math.max(1, Math.ceil(m.length / MAX_PARTICLES)); m.forEach((e, i) => i % k || keep.add(e)); } return keep; };
+  const sp = (e) => sprites.get(e.agent_id);
+  const floatAt = (e, text, color, size) => { const s = sp(e); if (s) addFloat(s.x, s.y - 16, text, color, size || 11); };
+  const floatZone = (vk, z, text, color, size = 13, dur = 1900) => { const c = zc(vk, z); addFloat(c.x, c.y - 30, text, color, size, dur); };
+
+  for (const e of G("SHOCK")) at(e.data.phase === "end" ? T.win : 0, () => { if (e.data.phase !== "end") { flash = 1; flashColor = "255,200,120"; } renderShock(); }, e);
+  // Power first: banners and hall effects.
+  for (const e of G("LEADER")) at(60, () => banner(e.message, e.village === "socialist" ? "#7a1c18" : "#1d4a7a", "new leader"), e);
+  for (const e of G("COUP")) at(80, () => { flash = 1; flashColor = "255,40,40"; banner("COUP! " + e.message, "#9b1010", "the Party turned on its leader"); burstAt(e.village, "party", "#ff4040", 30); }, e);
+  for (const e of G("PURGE")) at(90, () => { flash = 0.7; flashColor = "200,30,40"; banner("PURGE — " + e.message, "#5a1018", "crisis in the Party"); }, e);
+  for (const e of G("ELECTION")) at(100, () => { ballots(e.village); banner("🗳 " + e.message, "#173e6b", "weekly election"); }, e);
+  for (const e of G("PLAN")) at(140, () => floatZone(e.village, "party", "📋 new 5-day plan", "#ffab91"), e);
+  for (const e of G("CABINET")) at(160, () => { const c = hallPoint(e.village); addFloat(c.x - 60, c.y + 30, "🎖 " + (e.data.title || "minister") + ": " + e.agent_name, "#e8c3ff", 11, 2200); }, e);
+  for (const e of G("BUDGET")) at(180, () => { const c = hallPoint(e.village); addFloat(c.x - 50, c.y + 50, "📊 budget: tax " + pct(e.data.tax_after ?? 0), "#c8d36a", 12, 2200); }, e);
+  for (const e of G("RATES")) at(200, () => floatZone(e.village, ZONES[e.village].bank ? "bank" : "ration", `🏦 rate ${pct(e.data.rate_before, 1)} → ${pct(e.data.rate_after, 1)}`, "#7fd3ff"), e);
+  for (const e of G("MAYOR")) at(220, () => { const c = hallPoint(e.village); addFloat(c.x - 50, c.y + 70, `🎩 AI adviser: tax ${pct(e.data.before)} → ${pct(e.data.after)}`, "#e0a8ff", 12, 2200); }, e);
+
+  // Actions.
+  const acts = ["WORK", "INNOVATE", "REST", "BLACK_MARKET", "CRACKDOWN", "STRIKE", "LOBBY"].flatMap(t => G(t).filter(e => e.agent_id != null));
+  const departs = G("MIGRATE").filter(e => e.data.phase === "depart");
+  spread([...acts, ...departs], T.act, 380, null);
+  acts.forEach((e, i) => at(T.fx + (i % 24) * 11, () => actionFx(e)));
+  departs.forEach((e) => at(T.fx, () => floatAt(e, e.data.border_closed ? "🎒 heads for the border" : "🎒 buying a ticket", "#c9a7ff")));
+  for (const e of G("MIGRATE").filter(e => e.data.phase === "turned_back" || e.data.phase === "cant_afford"))
+    at(T.life, () => floatAt(e, e.data.phase === "cant_afford" ? "💸 can't afford ticket" : "✋ turned back", "#c9a7ff"), e);
+  for (const e of G("CAPTURE")) at(T.life, null, e);
+  // Economy settles: profits, loans, strikes, monopolies, bribes.
+  const keepProfit = sample(G("PROFIT"));
+  spread(G("PROFIT"), T.econ, 260, (e) => keepProfit.has(e) && floatAt(e, "+" + fmt$(e.amount) + " profit", "#9fd36a", 10));
+  spread(G("LOAN"), T.econ, 260, (e) => { const s = sp(e); if (!s) return; const b = zc(e.village, "bank"); flyTo(b, s, "#5aa0ff", 4.5, 800); });
+  spread(G("BANKRUPTCY"), T.econ + 200, 200, (e) => { const s = sp(e); if (s) { burst(s.x, s.y, "#ff5555", 22); s.shake = 1; addFloat(s.x, s.y - 20, "💥 bankrupt", "#ff7070", 13); } });
+  for (const e of G("STRIKE").filter(e => e.agent_id == null)) at(T.econ, () => floatZone(e.village, "firms", e.data.success ? "✊ STRIKE WINS" : "✊ strike fizzles", "#ff8f5a", 15), e);
+  for (const e of G("MONOPOLY")) at(T.econ + 80, () => floatZone(e.village, "firms", "👑 MONOPOLY pricing", "#f5c542", 14), e);
+  for (const e of G("QUOTA")) at(T.econ + 100, () => { ledger = {reported: e.data.reported, actual: e.data.actual, until: clock + 2600}; floatZone(e.village, "factory", `📦⚠ ${pct(1 - e.data.quality)} defective`, "#ffb27a", 12); }, e);
+  for (const e of G("CORRUPTION")) at(T.econ + rand(0, 250), () => {
+    const s = sp(e), h = hallPoint(e.village);
+    if (e.data.kind === "bribe" && s) { flyTo(s, h, "#c9a227", 4, 700); addFloat(s.x, s.y - 16, "💵 bribe", "#e0c060", 11); }
+    else if (e.data.kind === "tax_shelter" && s) addFloat(s.x, s.y - 18, "🏝 profit off-ledger", "#c9a227", 11);
+    else if (s) { flyTo(s, h, "#f5c542", 6, 900); addFloat(h.x - 40, h.y + 30, "🤝 regulatory capture", "#f5c542", 12, 2000); }
+  }, e);
+  // Taxes and transfers.
+  const keepTax = sample(G("TAX"));
+  const TAX_COIN = {income: "#f0a030", vat: "#d0d060", enterprise: "#e06040", turnover: "#b08060"};
+  spread(G("TAX"), T.tax, 340, (e) => keepTax.has(e) && coinToHall(e, TAX_COIN[e.data && e.data.kind] || "#f0a030", 3));
+  const gives = [...G("STIPEND"), ...G("BAILOUT")], keepGive = sample(gives);
+  spread(gives, T.give, 340, (e) => { if (keepGive.has(e) && !(e.data && e.data.failed)) coinFromHall(e, e.type === "BAILOUT" ? "#3cc7d6" : "#8fd694", e.type === "BAILOUT" ? 4.5 : 3); });
+  spread(G("BONUS"), T.give + 120, 200, (e) => { coinFromHall(e, "#ffd76a", 7, 900); const s = sp(e); if (s) at(T.give + 1050, () => { addFloat(s.x, s.y - 22, "🏆 +" + fmt$(e.amount), "#ffd76a", 12); burst(s.x, s.y, "#ffd76a", 12); }); });
+  for (const e of G("WELFARE")) at(T.give, () => { const poor = [...sprites.values()].filter(s => s.mode === "alive" && s.a.village === e.village).sort((p, q) => p.a.wealth - q.a.wealth).slice(0, Math.min(12, e.data.helped || 6)); for (const s of poor) flyTo(hallPoint(e.village), s, "#6fe3d1", 3.5, 800); floatZone(e.village, "hall", "🛟 welfare " + fmt$(e.amount), "#6fe3d1", 12); }, e);
+  // Living: rent, rations, evictions, healthcare, hunger.
+  for (const e of G("RENT")) at(T.life - 300, () => {
+    const s = sp(e);
+    if (e.data.kind === "build") { floatZone(e.village, "rental", "🏗 new housing", "#e0a060", 12); return; }
+    if (!s) return; const r = zc(e.village, "rental");
+    for (let i = 0; i < Math.min(5, Math.ceil(e.amount / 8)); i++) flyTo({x: r.x + rand(-40, 40), y: r.y + rand(-30, 30)}, s, "#e0a060", 3, 700 + i * 60);
+  }, e);
+  for (const e of G("SHORTAGE")) at(T.life - 300, () => floatZone(e.village, "ration", "📦 SHORTAGE " + pct(e.data.shortage_index || 0), "#ff6b6b", 14), e);
+  for (const e of G("RATION")) at(T.life - 320, () => { if ((e.data.imports || 0) > 1) floatZone(e.village, "ration", "🚢 grain imports " + fmt$(e.data.imports), "#e6c08a", 11); }, e);
+  spread(G("EVICTION"), T.life - 250, 200, (e) => floatAt(e, "🚪 evicted", "#d98b5f"));
+  for (const e of G("MEDICAL")) at(T.life - 200 + rand(0, 200), () => {
+    if (e.data.kind === "clinic") floatZone(e.village, "housing", `🏥 clinic: ${e.data.patients} treated${e.data.waitlist ? " · waitlist " + e.data.waitlist : ""}`, "#ff9fb8", 12);
+    else floatAt(e, e.data.kind === "bankruptcy" ? "✚💥 medical bankruptcy" : "✚ medical bill " + fmt$(e.amount), "#ff7f9f");
+  }, e);
+  spread(G("HUNGER"), T.life - 220, 200, (e) => floatAt(e, "🍞 hungry", "#ff9f7a", 10));
+  for (const e of G("BOYCOTT")) at(T.life, () => { floatAt(e, "🚫 BOYCOTT", "#ff9a3c", 13); const s = sp(e); if (s) rings.push({x: s.x, y: s.y, t: 0, dur: 1000, color: "#ff9a3c"}); }, e);
+  // Markets close: bubbles, crashes, trade.
+  for (const e of G("BUBBLE")) at(T.life + 100, () => floatZone(e.village, "bank", "🫧 " + e.message.replace("Bubble warning: ", ""), "#ffd166", 12), e);
+  for (const e of G("CRASH")) at(T.life + 150, () => { flash = 1; flashColor = "255,60,60"; banner("📉 " + e.message, "#7a1414", "the bubble burst"); burstAt(e.village, "bank", "#ff3030", 28); }, e);
+  for (const e of G("TRADE")) at(T.life + 50, () => caravans.push({kind: "trade", t: 0, dur: 1700, from: "socialist", label: "🐫 grain " + fmt$(e.amount)}), e);
+  for (const e of G("TARIFF")) at(T.life + 1200, () => flyTo({x: BRIDGE.capitalist, y: BRIDGE.y}, hallPoint("capitalist"), "#a8c06a", 5, 800), e);
+  for (const e of G("SMUGGLE")) at(T.life + 50, () => caravans.push({kind: "smuggle", t: 0, dur: 900, from: "socialist", label: "🎒 smuggled"}), e);
+  // Faith, crime and the deep state.
+  for (const e of G("WORSHIP")) at(T.life - 100, () => { const c = zc(e.village, "faith"); rings.push({x: c.x, y: c.y - 10, t: 0, dur: 1200, color: "#f7d58a"}); if (e.data.kind === "closure") { floatZone(e.village, "faith", "🔒 " + e.message, "#ffb070", 11, 2400); } }, e);
+  spread(G("CHARITY"), T.give, 300, (e) => { const s = sp(e); if (s) flyTo(zc(e.village, "faith"), s, "#ffe6a0", 4, 800); });
+  spread(G("CONVERSION"), T.life, 300, (e) => {
+    const k = e.data.kind, tag = {coerced: "⛓ coerced conversion", state: "✖ renounced faith", underground: "🕯 secret worship", voluntary: "🙏 changed faith", racket: "⛓ conversion racket forms"}[k] || "🙏";
+    if (sp(e)) floatAt(e, tag, k === "coerced" || k === "racket" ? "#ff8080" : "#d9a0ff", 11); else floatZone(e.village, "faith", tag, "#ff8080", 12);
+  });
+  for (const e of G("LAND_GRAB")) at(T.life + 80, () => { const s = sp(e); if (s) { s.shake = 1; addFloat(s.x, s.y - 18, e.data.target === "home" ? "🔪 home seized" : "🔪 land grabbed", "#ff9060", 12); } else floatZone(e.village, "faith", "🔪 " + e.message, "#ff9060", 11); }, e);
+  for (const e of G("MAFIA_BUST")) at(T.life + 120, () => { floatZone(e.village, "faith", "🚔 " + e.message, "#6fb3ff", 12, 2200); burstAt(e.village, "faith", "#6fb3ff", 14); }, e);
+  for (const e of G("DEEP_STATE")) at(240, () => { const c = hallPoint(e.village); addFloat(c.x - 40, c.y + 90, "🕶 " + e.message, "#c0c6e0", 11, 2600); }, e);
+  // Nation, war and upheaval.
+  for (const e of G("ARMY")) at(T.life + 150, () => floatZone(e.village, "faith", `🪖 ${e.data.soldiers} soldiers drilled`, "#8fa07a", 11), e);
+  for (const e of G("WAR")) at(e.data.kind === "declare" ? 50 : T.life + 200, () => {
+    const k = e.data.kind;
+    if (k === "declare") { flash = 1; flashColor = "255,20,20"; banner("⚔ " + e.message, "#7a0d0d", "war between the villages"); }
+    else if (k === "peace") { banner("🕊 " + e.message, "#2d4a2d", "the guns fall silent"); }
+    else if (k === "incident") addFloat(BRIDGE.mid, BRIDGE.y - 60, "⚠ border incident", "#ffb070", 13, 2200);
+    else if (k === "battle") { for (const vk of VK) { const x = BRIDGE[vk]; burst(x, BRIDGE.y, "#ff6030", 18); addFloat(x, BRIDGE.y - 30, `−${(e.data.losses || {})[vk] || 0} soldiers`, "#ff8080", 12); } }
+  }, e);
+  for (const e of G("MILITANCY")) at(T.life + 220, () => {
+    if (e.data.kind === "attack") { flash = 0.8; flashColor = "255,110,30"; banner("💣 " + e.message, "#6a2408", "militant attack"); burstAt(e.village, e.village === "socialist" ? "housing" : "rental", "#ff5f1f", 30); }
+    else floatZone(e.village, "faith", "💣 " + e.message, "#ff9050", 11, 2400);
+  }, e);
+  for (const e of G("COUNTER_TERROR")) at(T.life + 260, () => floatZone(e.village, "faith", (e.data.kind === "raid" ? "🚔 " : "⛓ ") + e.message, "#7fb0ff", 11, 2400), e);
+  for (const e of G("REVOLUTION")) at(70, () => { flash = 1; flashColor = "255,60,110"; banner("✊ " + e.message, "#6a0f2e", e.data.kind === "revolution" ? "the people rise" : e.data.kind === "collapse" ? "the regime falls" : "reform from above"); }, e);
+  for (const e of G("MINORITY")) at(T.life + 280, () => floatZone(e.village, "faith", (e.data.kind === "autonomy" ? "✋ " : "🏳 ") + e.message, "#e8a0d8", 11, 2600), e);
+  // Cold war: spies, media, factories, tariffs, expansion.
+  for (const e of G("ESPIONAGE")) at(T.life + rand(0, 300), () => {
+    const k = e.data.kind;
+    if (k === "caught") { floatAt(e, "🕵 mole unmasked!", "#ffd060", 13); const s = sp(e); if (s) burst(s.x, s.y, "#ffd060", 14); }
+    else if (k === "sabotage") { flash = 0.6; flashColor = "255,140,40"; floatZone(e.village, "factory", "💥 " + e.message, "#ff9040", 12, 2400); burstAt(e.village, "factory", "#ff9040", 24); }
+    else if (k === "tech_theft") caravans.push({kind: "smuggle", t: 0, dur: 1100, from: "capitalist", label: "📐 blueprints"});
+    else if (k === "propaganda" || k === "active_measures") { const c = hallPoint(e.village); addFloat(c.x - 30, c.y + 110, (k === "propaganda" ? "📻 " : "🗞 ") + (k === "propaganda" ? "foreign broadcasts" : "fake stories planted"), "#aab0c4", 10, 2000); }
+    else if (k === "secrets") floatZone(e.village, "faith", "🕵 military secrets leaked", "#aab0c4", 11);
+  }, e);
+  for (const e of G("MEDIA")) at(T.life + rand(0, 300), () => {
+    const c = hallPoint(e.village), k = e.data.kind;
+    const t = {deepfake: "🎭 deepfake of the leader!", bots: "🤖 bot flood", outrage: "😡 outrage goes viral", soft_power: "🎬 foreign hits win fans", ban: "🚫🎬 foreign films banned", war_framing: "📺 our heroes are winning"}[k] || e.message;
+    addFloat(c.x - 20, c.y + 130, t, k === "deepfake" ? "#ff80c0" : "#7ad0e8", k === "deepfake" ? 13 : 10, 2000);
+  }, e);
+  for (const e of G("OFFSHORE")) at(T.life + 100, () => {
+    if (e.data.kind === "move") caravans.push({kind: "trade", t: 0, dur: 1600, from: "capitalist", label: "🏭 factory moves"});
+    else floatAt(e, "📦 job moved abroad", "#c8a060", 11);
+  }, e);
+  for (const e of G("TRADE_WAR")) at(T.life + 300, () => { if (e.data.kind === "truce") addFloat(BRIDGE.mid, BRIDGE.y + 70, "🤝 " + e.message, "#c8e0a0", 12, 2200); else banner("🧱 " + e.message, "#5a2c08", "trade war"); }, e);
+  for (const e of G("EXPANSION")) at(T.life + 320, () => {
+    const k = e.data.kind;
+    if (k === "aid_with_strings") { flyTo(zc("capitalist", "bank"), zc("socialist", "ration"), "#e8b04a", 7, 1400); floatZone("socialist", "ration", "🏦 loan — on condition of reform", "#e8b04a", 12, 2400); }
+    else if (k === "joint_stock") floatZone("capitalist", "firms", `⛵ joint-stock venture ${pct(e.data.return || 1)}`, "#e8b04a", 11);
+    else floatZone(e.village, "faith", "💰 " + e.message, "#e8b04a", 11);
+  }, e);
+  // Wider world: eras, cyberattacks, the Global South, the working class.
+  for (const e of G("TECH")) at(T.life + 340, () => {
+    if (e.data.kind === "era") { flash = 0.7; flashColor = "120,220,255"; banner("⚙ " + e.message, "#0f3a4a", "a new age of war and industry"); }
+    else { flash = 0.9; flashColor = "20,20,40"; floatZone(e.village, "hall", "⚡ GRID DOWN — cyberattack", "#7fe0ff", 14, 2400); burstAt(e.village, "hall", "#7fe0ff", 20); }
+  }, e);
+  for (const e of G("GLOBAL_SOUTH")) at(T.life + 360, () => addFloat(700, 520, `🌍 Global South wants ${e.data.demand}`, "#e0c050", 11, 2400), e);
+  for (const e of G("LABOUR")) at(T.life + 380, () => {
+    const k = e.data.kind;
+    if (k === "reform") floatZone(e.village, "firms", "✊ unions win: shorter hours, safer work", "#ff9f6a", 12, 2400);
+    else floatAt(e, k === "automation" ? "🤖 replaced by automation" : "🏭 leaves the farm for the factory", "#ff9f6a", 11);
+  }, e);
+  for (const e of G("INSTITUTION")) at(170, () => {
+    if (e.data.kind !== "council") { floatAt(e, "🏛 heads the " + e.data.title, "#b8a0ff", 11); return; }
+    const c = hallPoint(e.village);
+    (e.data.advice || []).forEach((a, i) => { const s = sprites.get(a.holder_id); if (s) { flyTo(s, c, "#b8a0ff", 4, 700 + i * 80); addFloat(s.x, s.y - 18, `${a.title.split(" ")[0]}: ${pct(a.tax)}`, "#b8a0ff", 10, 1800); } });
+    addFloat(c.x - 50, c.y + 10, `🏛 tax council advises ${pct(e.data.advised)}`, "#d8c8ff", 12, 2400);
+  }, e);
+  for (const e of G("FREEDOM")) at(T.life + 420, () => floatZone(e.village, "faith", `🤐 non-conformity tax: ${e.data.flagged} flagged`, "#9fe0b0", 11, 2200), e);
+  for (const e of G("MARRIAGE")) at(T.life + 300, () => { const a = sp(e), b = sprites.get(e.data.spouse); for (const s of [a, b]) if (s) addFloat(s.x, s.y - 20, "💍", "#ff9fd0", 14, 2000); if (a && b) flyTo(a, b, "#ff9fd0", 4, 800); }, e);
+  for (const e of G("MARKETING")) at(T.life + 360, () => floatZone(e.village, "firms", `📣 ads $${e.data.spent} → sales $${e.data.sales}`, "#ffd060", 11, 2200), e);
+  for (const e of G("POLLUTION")) at(T.life + 380, () => { flash = 0.5; flashColor = "90,90,40"; banner("🏭 " + e.message, "#3a3a10", "externality"); }, e);
+  for (const e of G("RESOURCE")) at(T.life + 440, () => {
+    const k = e.data.kind;
+    if (k === "exhausted") { flash = 0.6; flashColor = "120,80,20"; banner("⛏ " + e.message, "#3a2a08", "resources exhausted"); }
+    else if (k === "scramble") floatZone(e.village, HALL[e.village], `⛏ outbid rival for deposits ($${Math.round(e.amount)})`, "#d8a050", 11, 2200);
+    else if (k === "sale") { const a = hallPoint(e.village), b = hallPoint(e.data.buyer); for (let i = 0; i < 6; i++) flyTo(a, b, "#d8a050", 4, 700 + i * 90); floatZone(e.village, HALL[e.village], `⛏ sold ${e.data.qty} units @ $${(+e.data.price).toFixed(1)}`, "#d8a050", 11, 2200); }
+  }, e);
+  for (const e of G("SOCIETY")) at(T.life + 400, () => { flash = 0.8; flashColor = "120,0,40"; banner("⚠ " + e.message, "#4a0a20", "collapse warning"); }, e);
+  for (const e of G("WINNER")) at(T.win, null, e);
+  // Anything not choreographed above still reaches the feed.
+  const covered = new Set(["SHOCK","LEADER","COUP","PURGE","ELECTION","PLAN","CABINET","BUDGET","RATES","MAYOR","WORK","INNOVATE","REST","BLACK_MARKET","CRACKDOWN","STRIKE","LOBBY","MIGRATE","CAPTURE","PROFIT","LOAN","BANKRUPTCY","MONOPOLY","QUOTA","CORRUPTION","TAX","STIPEND","BAILOUT","BONUS","WELFARE","RENT","SHORTAGE","RATION","EVICTION","MEDICAL","HUNGER","BOYCOTT","BUBBLE","CRASH","TRADE","TARIFF","SMUGGLE","WINNER","BIRTH","INHERIT","DEATH",
+    "WORSHIP","CHARITY","CONVERSION","LAND_GRAB","MAFIA_BUST","DEEP_STATE","ARMY","WAR","MILITANCY","COUNTER_TERROR","REVOLUTION","MINORITY","ESPIONAGE","MEDIA","OFFSHORE","TRADE_WAR","EXPANSION","TECH","GLOBAL_SOUTH","LABOUR","INSTITUTION","SOCIETY","FREEDOM","MARRIAGE","MARKETING","POLLUTION","RESOURCE"]);
+  for (const e of events) {
+    if (handled.has(e.agent_id) && ["BIRTH", "INHERIT", "DEATH"].includes(e.type)) continue;
+    if (e.type === "MIGRATE" && e.data.phase === "arrive") continue;
+    if (e.type === "LOBBY" && e.agent_id == null) at(200, () => floatZone(e.village, "hall", "💰 lobbyists win at City Hall", "#d9b25c", 13), e);
+    else if (!covered.has(e.type)) at(T.life, null, e);
+  }
+}
+
+/* ==========================================================================
+   Effects
+   ========================================================================== */
+function addFloat(x, y, text, color, size = 12, dur = 1400) { if (floats.length < 110) floats.push({x, y, text, color, size, t: 0, dur}); }
+function burst(x, y, color, n = 10) {
+  for (let i = 0; i < n && sparks.length < 320; i++) { const a = Math.random() * 6.283, v = rand(40, 130); sparks.push({x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, dur: rand(500, 900), color}); }
+}
+function burstAt(vk, z, color, n) { const c = zc(vk, z); burst(c.x, c.y, color, n); rings.push({x: c.x, y: c.y, t: 0, dur: 1100, color}); }
+function flyTo(a, b, color, size, dur) { if (particles.length < 400) particles.push({x0: a.x, y0: a.y, x1: b.tx ?? b.x, y1: b.ty ?? b.y, t: 0, dur: dur || rand(600, 850), color, size}); }
+function coinToHall(e, color, size) { const s = sprites.get(e.agent_id); if (s) { const h = hallPoint(e.village); particles.push({x0: s.x, y0: s.y, x1: h.x + rand(-8, 8), y1: h.y + rand(-4, 4), t: 0, dur: rand(600, 850), color, size, to: e.village}); } }
+function coinFromHall(e, color, size, dur) { const s = sprites.get(e.agent_id); if (s) flyTo(hallPoint(e.village), s, color, size, dur); }
+function ballots(vk) {
+  const h = hallPoint(vk);
+  for (const s of sprites.values()) if (s.mode === "alive" && s.a.village === vk) particles.push({x0: s.x, y0: s.y, x1: h.x + rand(-12, 12), y1: h.y + rand(-4, 8), t: rand(-400, 0), dur: 900, color: "#ffffff", size: 3, ballot: true});
+}
+function actionFx(e) {
+  const s = sprites.get(e.agent_id);
+  if (!s || s.mode !== "alive") return;
+  const T_ = e.type;
+  if (T_ === "WORK") addFloat(s.x, s.y - 16, "+" + fmt$(e.amount), "#4cc38a", 11);
+  else if (T_ === "INNOVATE") {
+    if (e.data.success) { addFloat(s.x, s.y - 18, "💡 +skill", "#f2c14e", 12); burst(s.x, s.y, "#f2c14e", 14); s.pulse = 1; }
+    else addFloat(s.x, s.y - 16, "✗ fizzled", "#a0a6b4", 10);
+  } else if (T_ === "REST") addFloat(s.x + 6, s.y - 12, "Zzz", "#9bbcff", 12, 1600);
+  else if (T_ === "BLACK_MARKET") addFloat(s.x, s.y - 16, (e.amount < 0 ? "💵 " : "🕵️ +") + fmt$(Math.abs(e.amount || 0)), "#c4a8f0", 11);
+  else if (T_ === "CRACKDOWN") { addFloat(s.x, s.y - 18, "🚨 busted", "#ff5b7b", 12); rings.push({x: s.x, y: s.y, t: 0, dur: 800, color: "#ff3b6b"}); s.shake = 1; }
+  else if (T_ === "STRIKE") addFloat(s.x, s.y - 16, "✊", "#ff8f5a", 14);
+  else if (T_ === "LOBBY") { addFloat(s.x, s.y - 16, "💰 lobbying", "#d9b25c", 11); flyTo(s, hallPoint(e.village), "#d9b25c", 5, 900); }
+}
+function banner(text, bg, sub) {
+  bannerQ.push({text, bg, sub});
+  if (bannerQ.length === 1) nextBanner();
+}
+function nextBanner() {
+  const b = $("bigBanner"), item = bannerQ[0];
+  if (!item) return b.classList.remove("on");
+  b.innerHTML = esc(item.text) + (item.sub ? `<small>${esc(item.sub)}</small>` : "");
+  b.style.background = item.bg; b.style.border = "1px solid rgba(255,255,255,.25)";
+  b.classList.add("on");
+  setTimeout(() => { b.classList.remove("on"); setTimeout(() => { bannerQ.shift(); nextBanner(); }, 300); }, Math.max(1100, 2600 / speed));
+}
+function showWinner() {
+  const w = state && state.winner; if (!w) return;
+  const b = $("winnerBanner");
+  b.textContent = `🏆 Day ${w.day}: ${w.name} wins the day · GDP ${fmt$(w.earnings)} vs ${fmt$(w.runner_up)}`;
+  b.style.background = w.village === "socialist" ? "rgba(140,40,36,.95)" : "rgba(30,70,120,.95)";
+  b.classList.add("on"); clearTimeout(showWinner._t); showWinner._t = setTimeout(() => b.classList.remove("on"), Math.max(700, 1700 / speed));
+}
+
+/* ==========================================================================
+   Loop (60 fps)
+   ========================================================================== */
+let last = performance.now();
+function frame(now) {
+  const real = Math.min(64, now - last); last = now;
+  const dt = real * speed;
+  clock += dt;
+  runQueue(); update(dt, real); draw(now);
+  if (playing && !wsReady && !busy && dayDone()) doStep(1);  // HTTP fallback pacing
+  requestAnimationFrame(frame);
+}
+function update(dt, real) {
+  const sec = dt / 1000;
+  for (const s of sprites.values()) {
+    if (s.path.length) {
+      const p = s.path[0], dx = p.x - s.x, dy = p.y - s.y, d = Math.hypot(dx, dy), step = WALK * sec;
+      if (d <= step) { s.x = p.x; s.y = p.y; s.path.shift(); if (!s.path.length && s.onArrive) { s.onArrive(); s.onArrive = null; } }
+      else { s.x += dx / d * step; s.y += dy / d * step; }
+      s.moving = true;
+    } else { const k = 1 - Math.exp(-sec * 4.5), dx = s.tx - s.x, dy = s.ty - s.y; s.x += dx * k; s.y += dy * k; s.moving = Math.hypot(dx, dy) > 2; }
+    if (s.trailOn) { s.trail.push({x: s.x, y: s.y}); if (s.trail.length > 46) s.trail.shift(); } else if (s.trail.length) s.trail.splice(0, 2);
+    s.alpha += (s.targetAlpha - s.alpha) * Math.min(1, sec * 4);
+    s.pulse = Math.max(0, s.pulse - sec * 0.9); s.shake = Math.max(0, s.shake - sec * 1.5);
+  }
+  particles = particles.filter(p => { p.t += dt; if (p.t >= p.dur) { if (p.to) glow[p.to] = Math.min(1, glow[p.to] + 0.08); return false; } return true; });
+  for (const vk of VK) glow[vk] = Math.max(0, glow[vk] - sec * 0.8);
+  floats = floats.filter(f => (f.t += dt) < f.dur);
+  sparks = sparks.filter(p => { p.life += dt; p.x += p.vx * sec; p.y += p.vy * sec; p.vy += 120 * sec; return p.life < p.dur; });
+  rings = rings.filter(r => (r.t += dt) < r.dur);
+  caravans = caravans.filter(c => (c.t += dt) < c.dur);
+  flash = Math.max(0, flash - sec * 1.1);
+  if (state && state.shock && state.shock.active) for (const d of rain) { d.y += d.v * real / 1000; d.x -= d.v * 0.25 * real / 1000; if (d.y > H) { d.y = -10; d.x = Math.random() * (W + 150); } }
+}
+
+/* ==========================================================================
+   Drawing
+   ========================================================================== */
+function fitCanvas() {
+  const dpr = window.devicePixelRatio || 1, cw = canvas.clientWidth, ch = canvas.clientHeight;
+  if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) { canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); }
+  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+}
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function text(t, x, y, font, color, align = "left") { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(t, x, y); }
+function meter(x, y, w, h, frac, color, mark) {
+  ctx.fillStyle = "rgba(0,0,0,.45)"; rr(x, y, w, h, 3); ctx.fill();
+  ctx.fillStyle = color; rr(x, y, Math.max(0, Math.min(1, frac)) * w, h, 3); ctx.fill();
+  if (mark != null) { ctx.fillStyle = "#fff"; ctx.fillRect(x + Math.min(1, mark) * w - 1, y - 2, 2, h + 4); }
+}
+
+function drawGround(now) {
+  let g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#2a1d1c"); g.addColorStop(1, "#1b1514");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 620, H);
+  g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#18212e"); g.addColorStop(1, "#131923");
+  ctx.fillStyle = g; ctx.fillRect(780, 0, 620, H);
+  g = ctx.createLinearGradient(620, 0, 780, 0); g.addColorStop(0, "#14354a"); g.addColorStop(.5, "#1d5574"); g.addColorStop(1, "#14354a");
+  ctx.fillStyle = g; ctx.fillRect(620, 0, 160, H);
+  ctx.strokeStyle = "rgba(160,220,255,.12)"; ctx.lineWidth = 1.5;
+  for (let i = 0; i < 11; i++) { const y = ((now / 40 + i * 66) % (H + 40)) - 20; ctx.beginPath(); ctx.moveTo(640 + (i % 4) * 32, y); ctx.lineTo(655 + (i % 4) * 32, y + 14); ctx.stroke(); }
+  // Bridge
+  ctx.fillStyle = "#6b4f33"; rr(612, BRIDGE.y - 18, 176, 36, 6); ctx.fill();
+  ctx.strokeStyle = "#3e2d1e"; ctx.lineWidth = 2;
+  for (let x = 620; x < 786; x += 11) { ctx.beginPath(); ctx.moveTo(x, BRIDGE.y - 16); ctx.lineTo(x, BRIDGE.y + 16); ctx.stroke(); }
+  ctx.fillStyle = "#8a6a46"; ctx.fillRect(612, BRIDGE.y - 22, 176, 5); ctx.fillRect(612, BRIDGE.y + 17, 176, 5);
+  const ms = state && state.villages.socialist.metrics, closed = state ? state.villages.socialist.living.border_closed : true;
+  // Checkpoint (planned side) and open gate (market side)
+  ctx.fillStyle = closed ? "#5a2020" : "#3a3a3a"; rr(626, BRIDGE.y - 62, 30, 40, 4); ctx.fill();
+  text("🚧", 641, BRIDGE.y - 34, "18px system-ui", "#fff", "center");
+  ctx.strokeStyle = closed ? "#e05050" : "#888"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(641, BRIDGE.y - 20); ctx.lineTo(641, BRIDGE.y + 20); ctx.stroke();
+  text(closed ? "GUARDED CHECKPOINT" : "CHECKPOINT", 641, BRIDGE.y - 68, "700 9px system-ui", "#ffb0a8", "center");
+  ctx.strokeStyle = "#5aa0ff"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(760, BRIDGE.y - 20, 14, Math.PI, 0); ctx.stroke();
+  text("OPEN GATE", 760, BRIDGE.y - 40, "700 9px system-ui", "#a8ccff", "center");
+  if (state) {
+    const cl = state.villages.socialist.living, ml = state.villages.capitalist.living;
+    text(`catch rate ${pct(cl.capture_chance)}`, 641, BRIDGE.y + 36, "9.5px system-ui", "#d6a0a0", "center");
+    text(`ticket ${fmt$(ml.travel_cost)}`, 760, BRIDGE.y + 36, "9.5px system-ui", "#a0bfd6", "center");
+  }
+  // Exchange rate & trade panel
+  const fx = (ms && ms.exchange_rate) ?? 1, tension = (ms && ms.trade_tension) ?? 0.3;
+  const war = state && state.war, globe = (state && state.globalisation) || {};
+  if (war && war.active) {
+    const pulse = 0.35 + 0.25 * Math.sin(performance.now() / 180);
+    ctx.fillStyle = `rgba(255,30,30,${pulse})`; rr(606, BRIDGE.y - 30, 188, 60, 8); ctx.fill();
+    text("⚔ WAR", 700, BRIDGE.y - 84, "800 18px system-ui", "#ff6060", "center");
+    text(`losses ${Object.entries(war.losses || {}).map(([k, n]) => vname(k).split(" ")[0] + " " + n).join(" · ")}`, 700, BRIDGE.y + 52, "9.5px system-ui", "#ffb0b0", "center");
+    if (Math.random() < 0.08) burst(rand(615, 785), BRIDGE.y + rand(-20, 20), Math.random() < .5 ? "#ff8040" : "#ffd040", 8);
+  } else if (war && war.occupied && state.day <= war.occupation_until) {
+    text(`🏴 ${vname(war.occupier).split(" ")[0]} occupies ${vname(war.occupied).split(" ")[0]} until day ${war.occupation_until}`, 700, BRIDGE.y + 52, "9.5px system-ui", "#ffb070", "center");
+  }
+  ctx.fillStyle = "rgba(10,20,30,.75)"; rr(632, 410, 136, 120, 8); ctx.fill();
+  text("EXCHANGE & TRADE", 700, 426, "700 9.5px system-ui", "#cfe6f5", "center");
+  text(`${fx.toFixed(2)} : 1`, 700, 452, "800 20px system-ui", "#f2c14e", "center");
+  text("plan-₽ per market-$", 700, 466, "9.5px system-ui", "#9fb3c4", "center");
+  meter(644, 478, 112, 6, tension, tension >= 0.7 ? "#ff4040" : tension > 0.5 ? "#f0a030" : "#5ed6a0", 0.7);
+  text(tension >= 0.7 ? "EMBARGO — smuggling only" : `tension ${pct(tension)}`, 700, 498, "9.5px system-ui", tension >= 0.7 ? "#ff9090" : "#9fb3c4", "center");
+  text(globe.trade_war ? `🧱 TRADE WAR ${pct(globe.tariff || 0)} / ${pct(globe.counter_tariff || 0)}` : "no tariff war", 700, 512, "9.5px system-ui", globe.trade_war ? "#ffa060" : "#7d869b", "center");
+  text(`🏭 offshored factories: ${globe.offshored || 0}`, 700, 525, "9.5px system-ui", "#c8a060", "center");
+  text("BORDER BRIDGE", 700, 236, "700 11px system-ui", "#c9b79c", "center");
+  const wd = state && state.world;
+  if (wd) {
+    ctx.fillStyle = "rgba(10,20,30,.75)"; rr(622, 540, 156, 138, 8); ctx.fill();
+    text("THE WIDER WORLD", 700, 556, "700 9.5px system-ui", "#cfe6f5", "center");
+    text(`⚙ ${wd.era_name} era`, 700, 573, "700 11px system-ui", "#7fe0ff", "center");
+    text(`wars turn on ${wd.resource}`, 700, 587, "9.5px system-ui", "#9fb3c4", "center");
+    text(wd.next_era_at ? `next era at ${wd.next_era_at} breakthroughs (${wd.innovations})` : `${wd.innovations} breakthroughs`, 700, 600, "9px system-ui", "#7d869b", "center");
+    const al = wd.south_alignment || 0, mx = 700 + al * 66;
+    ctx.fillStyle = "#3a4250"; rr(634, 609, 132, 5, 2); ctx.fill();
+    ctx.fillStyle = "#e0c050"; ctx.beginPath(); ctx.arc(mx, 611.5, 4.5, 0, 6.283); ctx.fill();
+    text("🌍 Global South", 700, 628, "9.5px system-ui", "#e0c050", "center");
+    text("plan", 634, 628, "8.5px system-ui", VCOL.socialist); text("market", 766, 628, "8.5px system-ui", VCOL.capitalist, "right");
+    const left = (wd.world_resources ?? 0) / (wd.world_resources_initial || 1), sc = wd.scarcity || 0;
+    text(`⛏ resources left ${Math.round(wd.world_resources ?? 0)} / ${Math.round(wd.world_resources_initial || 0)}`, 700, 645, "9.5px system-ui", "#d8c8a0", "center");
+    meter(634, 651, 132, 6, left, left < 0.25 ? "#ff4040" : left < 0.5 ? "#f0a030" : "#5ed6a0");
+    text(left <= 0 ? "EXHAUSTED — living off stockpiles" : sc >= 0.5 ? `SCRAMBLE · $${(wd.resource_price || 0).toFixed(1)}/unit` : `price $${(wd.resource_price || 0).toFixed(1)}/unit`,
+         700, 671, "700 9.5px system-ui", left <= 0 ? "#ff8080" : sc >= 0.5 ? "#ffb060" : "#9fb3c4", "center");
+  }
+}
+
+function drawVillageHeader(vk) {
+  if (!state) return;
+  const v = state.villages[vk], m = v.metrics, cx = vk === "socialist" ? 310 : 1090;
+  text(v.name.toUpperCase(), cx, 22, "700 16px system-ui", VCOL[vk], "center");
+  const gov = v.governance || {}, lead = gov.leader;
+  text(`${state.presets ? "" : ""}${v.ideology} · tax ${pct(v.policy.tax_rate)} · pop ${v.agents.length} · GDP ${fmt$(m.gdp || 0)} · ${lead ? (gov.title + " " + lead.name) : "no leader"}`, cx, 40, "11.5px system-ui", "#aab2c4", "center");
+  const st = (v.stability ?? m.stability ?? 0) / 100;
+  text("stability", cx - 120, 55, "10px system-ui", "#8a93a8", "right");
+  meter(cx - 114, 48, 228, 7, st, st > .6 ? "#4cc38a" : st > .3 ? "#f0a030" : "#ff5a5a");
+}
+
+function drawZones() {
+  const counts = {};
+  if (state) for (const vk of VK) for (const a of state.villages[vk].agents) { const k = vk + zoneFor(a, state); counts[k] = (counts[k] || 0) + 1; }
+  for (const vk of VK) for (const z of Object.values(ZONES[vk])) {
+    ctx.fillStyle = z.fill; rr(z.x, z.y, z.w, z.h, 10); ctx.fill();
+    const hall = z.key === HALL[vk], lit = hall && glow[vk] > 0;
+    ctx.strokeStyle = lit ? `rgba(242,193,78,${0.3 + glow[vk] * 0.7})` : "rgba(255,255,255,.08)"; ctx.lineWidth = lit ? 2 + glow[vk] * 3 : 1; ctx.stroke();
+    text(`${z.icon} ${z.label}`, z.x + 9, z.y + 18, "600 12px system-ui", "#cfd5e1");
+    if (z.key === "grave") text(state ? `${state.villages[vk].metrics.deaths || 0} dead` : "", z.x + z.w - 9, z.y + 18, "11px system-ui", "#7d869b", "right");
+    else if (!z.info && !hall) text(`${counts[vk + z.key] || 0}`, z.x + z.w - 9, z.y + 18, "11px system-ui", "#7d869b", "right");
+  }
+  if (!state) return;
+  drawPartyHall(); drawCityHall(); drawRation(); drawBank(); drawLedger(); for (const vk of VK) drawFaith(vk);
+}
+function drawTreasury(vk, x, y) {
+  text(fmt$(state.villages[vk].treasury), x, y, "700 15px system-ui", "#f2c14e", "right");
+  text("treasury", x, y + 11, "9.5px system-ui", "#9aa3b6", "right");
+}
+function drawPartyHall() {
+  const z = SOC_Z.party, g = state.villages.socialist.governance || {}, fy = z.y + z.h - z.foot;
+  drawTreasury("socialist", z.x + z.w - 10, z.y + 20);
+  ctx.fillStyle = "rgba(0,0,0,.25)"; rr(z.x + 6, fy, z.w - 12, z.foot - 6, 6); ctx.fill();
+  const lp = g.leader_power || 0, rv = g.top_rival ? g.top_rival.power : 0, max = Math.max(lp * g.coup_margin, rv, 1) * 1.1;
+  text(`👑 ${g.leader ? g.leader.name : "—"} power ${lp.toFixed(0)}`, z.x + 12, fy + 13, "600 10px system-ui", "#ffcfc8");
+  meter(z.x + 12, fy + 17, z.w - 24, 6, lp / max, "#e5534b", (lp * (g.coup_margin || 1.15)) / max);
+  text(`🗡 rival ${g.top_rival ? g.top_rival.name : "—"} ${rv.toFixed(0)}`, z.x + 12, fy + 36, "600 10px system-ui", "#d8c0ff");
+  meter(z.x + 12, fy + 40, z.w - 24, 6, rv / max, rv > lp * (g.coup_margin || 1.15) ? "#ff2a2a" : "#9b7ad6", (lp * (g.coup_margin || 1.15)) / max);
+  const p = g.plan;
+  text(p ? `📋 plan: quota ${fmt$(p.quota)}/worker · ration ${pct(p.ration)} · next in ${g.next_plan_in}d` : "📋 awaiting plan", z.x + 12, fy + 54, "9.5px system-ui", "#c9b0a8");
+}
+function drawCityHall() {
+  const z = CAP_Z.hall, g = state.villages.capitalist.governance || {}, fy = z.y + z.h - z.foot;
+  drawTreasury("capitalist", z.x + z.w - 10, z.y + 20);
+  ctx.fillStyle = "rgba(0,0,0,.25)"; rr(z.x + 6, fy, z.w - 12, z.foot - 6, 6); ctx.fill();
+  const days = g.election_in ?? 0, lead = g.leader;
+  text(`🗳 Election in ${days} day${days === 1 ? "" : "s"}${days === 1 ? " — campaign day!" : ""}`, z.x + 12, fy + 14, "700 11px system-ui", days === 1 ? "#ffd76a" : "#d6e6ff");
+  meter(z.x + 12, fy + 19, z.w - 24, 5, 1 - (days - 1) / 7, "#5aa0ff");
+  text(lead ? `Mayor ${lead.name} · ${pretty(lead.platform)} · labour law ${pct(g.labor_protection || 0)}` : "no mayor yet", z.x + 12, fy + 37, "9.5px system-ui", "#b6c8e0");
+  text("💰 lobby pressure", z.x + 12, fy + 52, "9.5px system-ui", "#d9b25c");
+  meter(z.x + 100, fy + 46, z.w - 112, 6, (g.lobby_pressure || 0) / (g.lobby_threshold || 1), "#d9b25c", 1);
+}
+function drawRation() {
+  const z = SOC_Z.ration, m = state.villages.socialist.metrics, short = m.shortage_index || 0, q = m.queue_hours || 0;
+  const n = Math.min(26, Math.round(3 + q * 2.5 + short * 12)), t = performance.now() / 1000;
+  for (let i = 0; i < n; i++) { const x = z.x + 22 + i * 10 + Math.sin(t * 2 + i) * 1.2, y = z.y + 46 + (i % 2) * 3; ctx.fillStyle = i < 2 ? "#f2c14e" : "rgba(229,83,75,.75)"; ctx.beginPath(); ctx.arc(x, y, 3.6, 0, 7); ctx.fill(); }
+  text(`⏱ ${q.toFixed(1)} h wait`, z.x + 12, z.y + 74, "700 13px system-ui", q > 3 ? "#ff8c7a" : "#f2d0a0");
+  text(`shortage ${pct(short)} · granary ${fmt$(state.villages.socialist.metrics.granary ?? 0)}`, z.x + 12, z.y + 92, "10.5px system-ui", "#c8b090");
+  text(`black-market rate ×${(m.bm_rate || 1).toFixed(2)} · quality ${pct(m.quality ?? 1)}`, z.x + 12, z.y + 108, "10.5px system-ui", "#c4a8f0");
+}
+function drawBank() {
+  const z = CAP_Z.bank, m = state.villages.capitalist.metrics;
+  text(`rate ${pct(m.interest_rate || 0, 1)}  ·  inflation ${pct(m.inflation || 0, 1)}  ·  CPI ${(m.price_level || 1).toFixed(2)}`, z.x + 12, z.y + 40, "700 11px system-ui", "#bfe0ff");
+  const ratio = m.bubble_ratio || 1;
+  text(`📈 shares ${(m.asset_price || 1).toFixed(2)} · ${ratio.toFixed(2)}× fundamentals`, z.x + 12, z.y + 60, "10.5px system-ui", ratio > 1.4 ? "#ffd166" : "#a8c0d8");
+  meter(z.x + 12, z.y + 67, z.w - 24, 8, (ratio - 0.5) / 2.5, ratio > 1.8 ? "#ff3030" : ratio > 1.4 ? "#ffd166" : "#5ed6a0", (1.8 - 0.5) / 2.5);
+  text(`bank capital ${fmt$(m.bank_capital || 0)} · debt ${fmt$(m.total_debt || 0)} · medical debt ${fmt$(m.medical_debt || 0)}`, z.x + 12, z.y + 92, "10px system-ui", "#9fb3c4");
+  text(`unemployment ${pct(m.unemployment_rate || 0)} · homeless ${pct(m.homeless_rate || 0)} · rent ${fmt$(m.rent || 0)}`, z.x + 12, z.y + 108, "10px system-ui", "#9fb3c4");
+}
+function drawFaith(vk) {
+  const z = ZONES[vk].faith, v = state.villages[vk], m = v.metrics || {}, faiths = m.faiths || {}, houses = v.houses || {};
+  text(`· ${faiths.none || 0} non-religious${m.folk ? ` (${m.folk} folk rites)` : ""}`, z.x + z.w - 9, z.y + 18, "9.5px system-ui", "#8a93a8", "right");
+  Object.keys(FAITH_UI).filter(f => f !== "none").forEach((f, i) => {
+    const x = z.x + 26 + i * 46, y = z.y + 42, racket = m.racket === f;
+    if (racket) { ctx.strokeStyle = "#ff4040"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y - 5, 13, 0, 6.283); ctx.stroke(); }
+    text(FAITH_UI[f][0], x, y, "15px system-ui", "#fff", "center");
+    text(`${faiths[f] || 0} · ${fmt$(houses[f] || 0)}`, x, y + 13, "8.5px system-ui", racket ? "#ff8080" : "#c8b890", "center");
+  });
+  const half = (z.w - 30) / 2, L = z.x + 10, R = z.x + 20 + half;
+  const gauge = (x, y, label, frac, color) => { text(label, x, y, "9px system-ui", "#b9bfcc"); meter(x, y + 4, half, 5, frac, color); };
+  gauge(L, z.y + 72, `🕶 deep state · ${m.deep_faction || "—"}`, m.deep_state || 0, "#9aa0c0");
+  gauge(R, z.y + 72, `🔪 land mafia${m.racket ? " · ⛓ " + FAITH_UI[m.racket][2] + " racket" : ""}`, m.land_mafia || 0, "#c0603a");
+  gauge(L, z.y + 94, `💣 militancy${m.cell ? " · " + m.cell : ""}`, m.insurgency || 0, "#ff5f1f");
+  gauge(R, z.y + 94, `📺 trust ${pct(m.trust ?? 0)} · polarised ${pct(m.polarisation ?? 0)}`, m.trust ?? 0, "#7ad0e8");
+  text(`🪖 ${m.soldiers || 0} soldiers · ▦ ${m.territory ?? 5} land${m.claim ? ` (claims ${m.claim})` : ""} · ${m.nation_type || "civic"} nation · 🕵 ${m.moles || 0} moles`,
+       z.x + 10, z.y + 120, "9.5px system-ui", "#c9d0de");
+}
+function drawLedger() {
+  if (!ledger || clock > ledger.until) return;
+  const z = SOC_Z.factory, on = Math.floor(clock / 160) % 2 === 0;
+  ctx.fillStyle = "rgba(40,20,10,.85)"; rr(z.x + z.w - 150, z.y + 4, 142, 20, 5); ctx.fill();
+  text(on ? `📒 REPORTED ${fmt$(ledger.reported)}` : `📒 real ${fmt$(ledger.actual)}`, z.x + z.w - 79, z.y + 18, "700 10.5px system-ui", on ? "#7ee0a8" : "#ff8c7a", "center");
+}
+
+function roleGlyph(a, v) {
+  const lead = v.governance && v.governance.leader;
+  if (lead && lead.agent_id === a.id) return "👑";
+  if (a.office) return "🎖";
+  if (a.institution) return "🏛";
+  return {cadre: "★", capitalist: "💼", landlord: "🔑"}[a.role] || "";
+}
+function drawSprite(s, now) {
+  const a = s.a, vk = a.village, col = VCOL[vk];
+  if (s.mode === "tomb") {
+    const w = 13 * s.scale, h = 16 * s.scale; ctx.globalAlpha = 0.9;
+    ctx.fillStyle = "#5d6370"; rr(s.x - w / 2, s.y - h / 2, w, h, [w / 2, w / 2, 2, 2]); ctx.fill();
+    ctx.strokeStyle = "#2c3038"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(s.x, s.y - h / 2 + 3); ctx.lineTo(s.x, s.y + 3); ctx.moveTo(s.x - 3, s.y - 2); ctx.lineTo(s.x + 3, s.y - 2); ctx.stroke();
+    if (s.labels || s.id === hoverId || s.id === selectedId) text(a.name, s.x, s.y + h / 2 + 10, "9px system-ui", "#9aa1ae", "center");
+    if (s.id === selectedId) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(s.x, s.y, 13, 0, 7); ctx.stroke(); }
+    ctx.globalAlpha = 1; return;
+  }
+  const dying = s.mode === "dying", r = (5 + Math.min(3.5, a.skill) * 2.2) * s.scale;
+  const bob = s.moving ? Math.sin(now / 70 + s.bob) * 1.6 : 0, sh = s.shake ? Math.sin(now / 25) * 3 * s.shake : 0;
+  const x = s.x + sh, y = s.y + bob;
+  ctx.globalAlpha = Math.max(0, Math.min(1, s.alpha)) * (dying ? 0.55 : 1);
+  if (s.trail.length > 1) for (let i = 1; i < s.trail.length; i++) {
+    ctx.strokeStyle = `rgba(176,124,240,${i / s.trail.length * 0.8})`; ctx.lineWidth = 4 * i / s.trail.length;
+    ctx.beginPath(); ctx.moveTo(s.trail[i - 1].x, s.trail[i - 1].y); ctx.lineTo(s.trail[i].x, s.trail[i].y); ctx.stroke();
+  }
+  ctx.shadowColor = dying ? "transparent" : col; ctx.shadowBlur = Math.max(0, (a.skill - 0.6) * 8 + s.pulse * 18);
+  const grad = ctx.createRadialGradient(x - r * .35, y - r * .4, r * .15, x, y, r);
+  grad.addColorStop(0, dying ? "#c8ccd4" : "#ffffff"); grad.addColorStop(.35, dying ? "#8a8f99" : col); grad.addColorStop(1, dying ? "#4d525c" : shade(col, -45));
+  ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.fillStyle = "rgba(10,12,18,.8)"; ctx.beginPath(); ctx.arc(x - r * .3, y - r * .1, Math.max(1, r * .12), 0, 7); ctx.arc(x + r * .3, y - r * .1, Math.max(1, r * .12), 0, 7); ctx.fill();
+  const bw = Math.max(14, r * 2.4), hp = Math.max(0, Math.min(100, a.health)) / 100;
+  ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(x - bw / 2, y - r - 7, bw, 3.5);
+  ctx.fillStyle = hp > .6 ? "#4cc38a" : hp > .3 ? "#f0a030" : "#ff5a5a"; ctx.fillRect(x - bw / 2, y - r - 7, bw * hp, 3.5);
+  const v = state.villages[vk], glyph = roleGlyph(a, v);
+  if (glyph) text(glyph, x - r - 1, y - r + 1, (glyph === "★" ? "700 " : "") + Math.round(10 * Math.max(.8, s.scale)) + "px system-ui", glyph === "★" ? "#ff5040" : "#fff", "center");
+  const tags = (a.soldier ? "🪖" : "") + (vk === "capitalist" && !a.housed ? "⛺" : "") + (a.medical_debt > 0 ? "✚" : "");
+  if (tags) text(tags, x + r + 1, y - r + 1, "700 10px system-ui", "#ff7f9f", "center");
+  if (s.labels || s.id === hoverId || s.id === selectedId) {
+    text(a.name, x, y + r + 10, "600 9.5px system-ui", "#e7eaf0", "center");
+    text("$" + Math.round(a.wealth), x + r + 2, y + 4, "700 9px system-ui", "#f2c14e");
+  }
+  if (a.thought && (s.id === selectedId || s.id === hoverId)) thoughtBubble(a.thought, x, y - r - 14);
+  if (s.id === selectedId) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.lineDashOffset = -now / 60; ctx.beginPath(); ctx.arc(x, y, r + 6, 0, 6.283); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.globalAlpha = 1;
+}
+function thoughtBubble(msg, x, y) {
+  const words = ("💭 " + msg).split(" "), lines = [];
+  for (const w of words) { const l = lines.length - 1; if (l >= 0 && (lines[l] + " " + w).length <= 30) lines[l] += " " + w; else lines.push(w); }
+  ctx.font = "italic 600 10px system-ui";
+  const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 14, h = lines.length * 13 + 8;
+  const bx = Math.max(4, Math.min(W - w - 4, x - w / 2)), by = Math.max(4, y - h);
+  ctx.fillStyle = "rgba(250,248,240,.95)"; ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.roundRect(bx, by, w, h, 7); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, by + h + 4, 2.5, 0, 6.283); ctx.fill();
+  lines.forEach((l, i) => text(l, bx + w / 2, by + 15 + i * 13, "italic 600 10px system-ui", "#2a2a33", "center"));
+}
+function shade(hex, amt) { const n = parseInt(hex.slice(1), 16), c = (v) => Math.max(0, Math.min(255, v + amt)); return `rgb(${c(n >> 16)},${c((n >> 8) & 255)},${c(n & 255)})`; }
+const easeInOut = (k) => k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+
+function draw(now) {
+  fitCanvas(); ctx.clearRect(0, 0, W, H);
+  drawGround(now);
+  for (const vk of VK) drawVillageHeader(vk);
+  drawZones();
+  const list = [...sprites.values()].sort((p, q) => (p.mode === "tomb" ? -1 : 0) - (q.mode === "tomb" ? -1 : 0) || p.y - q.y);
+  for (const s of list) drawSprite(s, now);
+  for (const c of caravans) {
+    const k = easeInOut(c.t / c.dur), x0 = c.from === "socialist" ? 600 : 800, x1 = c.from === "socialist" ? 800 : 600;
+    const x = x0 + (x1 - x0) * k, y = BRIDGE.y + (c.kind === "smuggle" ? 8 : -2);
+    if (c.kind === "smuggle") { ctx.strokeStyle = "rgba(197,138,240,.7)"; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x, y); ctx.stroke(); ctx.setLineDash([]); }
+    text(c.kind === "trade" ? "🐫📦" : "🎒", x, y + 6, "18px system-ui", "#fff", "center");
+    text(c.label, x, y - 16, "700 10px system-ui", c.kind === "trade" ? "#5ed6a0" : "#c58af0", "center");
+  }
+  for (const r of rings) {
+    if (r.t < 0) continue; const k = r.t / r.dur;
+    ctx.strokeStyle = r.color; ctx.globalAlpha = 1 - k; ctx.lineWidth = 3 * (1 - k) + .5; ctx.beginPath(); ctx.arc(r.x, r.y, 6 + k * 34, 0, 6.283); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  for (const p of particles) {
+    if (p.t < 0) continue;
+    const k = easeInOut(p.t / p.dur), cx = (p.x0 + p.x1) / 2, cy = Math.min(p.y0, p.y1) - 50;
+    const x = (1 - k) * (1 - k) * p.x0 + 2 * (1 - k) * k * cx + k * k * p.x1, y = (1 - k) * (1 - k) * p.y0 + 2 * (1 - k) * k * cy + k * k * p.y1;
+    ctx.shadowColor = p.color; ctx.shadowBlur = 8; ctx.fillStyle = p.color;
+    if (p.ballot) ctx.fillRect(x - 3, y - 2, 6, 4); else { ctx.beginPath(); ctx.arc(x, y, p.size, 0, 6.283); ctx.fill(); }
+    if (p.size >= 6) { ctx.shadowBlur = 0; text("$", x, y + 3, "700 9px system-ui", "#6b4a00", "center"); }
+  }
+  ctx.shadowBlur = 0;
+  for (const p of sparks) { ctx.globalAlpha = 1 - p.life / p.dur; ctx.fillStyle = p.color; ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3); }
+  ctx.globalAlpha = 1;
+  for (const f of floats) {
+    const k = f.t / f.dur; ctx.globalAlpha = k < .15 ? k / .15 : 1 - Math.max(0, (k - .55) / .45);
+    ctx.font = `700 ${f.size}px system-ui`; ctx.textAlign = "center"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,.7)";
+    ctx.strokeText(f.text, f.x, f.y - k * 30); ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y - k * 30);
+  }
+  ctx.globalAlpha = 1;
+  const shk = state && state.shock;
+  if (shk && shk.active) {
+    ctx.fillStyle = shk.kind === "drought" ? "rgba(240,150,40,.12)" : "rgba(90,110,150,.15)"; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = shk.kind === "drought" ? "rgba(255,200,120,.35)" : "rgba(180,200,240,.35)"; ctx.lineWidth = 1; ctx.beginPath();
+    for (const d of rain) { ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - 4, d.y + (shk.kind === "drought" ? 4 : 12)); } ctx.stroke();
+  }
+  if (flash > 0) { ctx.fillStyle = `rgba(${flashColor},${flash * 0.28})`; ctx.fillRect(0, 0, W, H); }
+}
+
+/* ==========================================================================
+   Panels
+   ========================================================================== */
+function renderShock() {
+  const b = $("shockBanner"), sh = state && state.shock;
+  if (sh && sh.active) { b.textContent = `⚠ ${sh.kind.toUpperCase()} — living costs ×${sh.cost_multiplier}, income ×${sh.income_multiplier} · ${sh.days_left} day${sh.days_left === 1 ? "" : "s"} left`; b.classList.add("on"); }
+  else b.classList.remove("on");
+}
+function renderPanels() {
+  if (!state) return;
+  $("dayLabel").textContent = `Day ${state.day}`;
+  $("nameS").textContent = vname("socialist"); $("nameC").textContent = vname("capitalist");
+  document.title = `Day ${state.day} · ${vname("socialist")} vs ${vname("capitalist")}`;
+  renderShock();
+  for (const [vk, id] of [["socialist", "taxS"], ["capitalist", "taxC"]]) {
+    const el = $(id), r = state.villages[vk].policy.tax_rate;
+    if (document.activeElement !== el) el.value = Math.round(r * 100);
+    $(id + "v").textContent = pct(r);
+  }
+  for (const [vk, id] of [["socialist", "freeS"], ["capitalist", "freeC"]]) {
+    const el = $(id), f = state.villages[vk].freedom ?? 0.5;
+    if (document.activeElement !== el) el.value = Math.round(f * 100);
+    $(id + "v").textContent = pct(f);
+  }
+  if (presetsLoaded && state.presets) { $("presetS").value = state.presets.socialist; $("presetC").value = state.presets.capitalist; }
+  const ms = state.villages.socialist.metrics, mc = state.villages.capitalist.metrics, w = state.winner;
+  $("winnerBox").innerHTML = w ? `🏆 Day ${w.day}: <span style="color:${VCOL[w.village]}">${esc(w.name)}</span> · GDP ${fmt$(w.earnings)} vs ${fmt$(w.runner_up)}<br><span class="muted" style="font-weight:500">Days won — ${esc(vname("socialist"))} ${ms.wins || 0} : ${mc.wins || 0} ${esc(vname("capitalist"))}</span>` : "No days played yet.";
+  const f2 = v => (+v).toFixed(2), f1 = v => (+v).toFixed(1);
+  const rows = [
+    ["Output & wealth"], ["Population", "population", v => v, 1], ["GDP today", "gdp", fmt$, 1], ["Earnings / capita", "earnings_per_capita", v => "$" + f1(v), 1],
+    ["Private wealth", "total_wealth", fmt$, 1], ["Treasury", "treasury", fmt$, 1], ["Gini (inequality)", "gini", v => (+v).toFixed(3), -1],
+    ["People"], ["Avg health", "avg_health", f1, 1], ["Survival rate", "survival_rate", pct, 1], ["Free-rider (rest) %", "free_rider_ratio", pct, -1],
+    ["Unemployment", "unemployment_rate", pct, -1], ["Homeless", "homeless_rate", pct, -1], ["Stability", "stability", f1, 1],
+    ["System stress"], ["Shortage index", "shortage_index", pct, -1], ["Queue hours", "queue_hours", f1, -1], ["Goods quality", "quality", pct, 1],
+    ["Inflation (monthly)", "inflation", v => pct(v, 1), -1], ["Interest rate", "interest_rate", v => pct(v, 1), 0], ["Total debt", "total_debt", fmt$, -1], ["Medical debt", "medical_debt", fmt$, -1],
+    ["Faith, nation & shadows"], ["Deep state", "deep_state", pct, -1], ["Land mafia", "land_mafia", pct, -1], ["Militancy", "insurgency", pct, -1],
+    ["Public trust", "trust", pct, 1], ["Polarisation", "polarisation", pct, -1], ["Nationalism", "nationalism", pct, 0], ["Conservatism", "conservatism", pct, 0],
+    ["Imperialism", "imperialism", pct, 0], ["Competitiveness", "competitiveness", pct, 0], ["Soldiers", "soldiers", v => v, 0], ["Territory (parcels)", "territory", v => v, 1],
+    ["Moles inside", "moles", v => v, -1], ["Market reform", "market_reform", pct, 0],
+    ["Ideas & class"], ["Left ← lean → right", "political_lean", v => (v > 0 ? "+" : "") + (+v).toFixed(2), 0], ["Surplus value (profit share)", "surplus_value", pct, 0],
+    ["Calculation gap (no prices)", "calculation_gap", pct, -1], ["Fragility (collapse risk)", "fragility", pct, -1],
+    ["Growth & family"], ["GDP growth (week on week)", "gdp_growth", v => (v > 0 ? "+" : "") + pct(v), 1], ["Population growth (30 days)", "population_growth", v => (v > 0 ? "+" : "") + pct(v), 1],
+    ["Birth rate (per 100 people / 30 d)", "birth_rate", v => (+v).toFixed(1), 0], ["Fertility rate (per 100 adults 18–45 / 30 d)", "fertility_rate", v => (+v).toFixed(1), 0],
+    ["Married adults", "married", pct, 0],
+    ["Resources & conflict"], ["Resource stockpile (units)", "reserves", v => Math.round(v), 1], ["Resources burnt per day", "resource_need", v => (+v).toFixed(1), 0],
+    ["Resource shortfall (income hit)", "resource_shortfall", pct, -1], ["Pollution (unpriced cost)", "pollution", pct, -1],
+    ["Freedom (legal autonomy)", "freedom", pct, 1], ["Personal independence", "independence", pct, 1], ["Critical thinking", "critical_thinking", pct, 1], ["Tech edge (army ×)", "tech", v => "×" + (1 + +v).toFixed(2), 1],
+    ["Counters"], ["Evictions", "evictions", v => v, -1, true], ["Bankruptcies", "bankruptcies", v => v, -1, true], ["Crackdowns", "crackdowns", v => v, -1, true],
+    ["Births / deaths"], ["Migrants in / out"],
+  ];
+  let html = `<tr><th>Metric</th><th class="s">${esc(vname("socialist"))}</th><th class="c">${esc(vname("capitalist"))}</th></tr>`;
+  for (const [label, key, f, dir, counter] of rows) {
+    if (!key && !label.includes("/")) { html += `<tr class="sec"><td colspan="3">${label}</td></tr>`; continue; }
+    if (!key) {
+      const pair = label.startsWith("Births") ? ["births", "deaths"] : ["migrants_in", "migrants_out"];
+      html += `<tr><td>${label}</td><td>${ms[pair[0]] ?? 0} / ${ms[pair[1]] ?? 0}</td><td>${mc[pair[0]] ?? 0} / ${mc[pair[1]] ?? 0}</td></tr>`; continue;
+    }
+    const a = counter ? (ms.counters || {})[key] ?? 0 : ms[key] ?? 0, b = counter ? (mc.counters || {})[key] ?? 0 : mc[key] ?? 0;
+    const best = !dir || a === b ? "" : ((a > b) === (dir > 0) ? "s" : "c");
+    html += `<tr><td>${label}</td><td class="${best === "s" ? "best" : ""}">${f(a)}</td><td class="${best === "c" ? "best" : ""}">${f(b)}</td></tr>`;
+  }
+  const taxRow = (vk) => Object.entries((state.villages[vk].metrics || {}).tax_breakdown || {})
+    .map(([k, x]) => `${{income: "income tax", vat: "VAT", enterprise: "enterprise levy", turnover: "turnover tax"}[k] || k} ${fmt$(x)}`).join("<br>");
+  const SECTOR = {manufacturing: "🏭 manufacturing", agriculture: "🌾 agriculture", product_sales: "🛒 product sales", science_tech: "🔬 science & tech", health: "🩺 health", public: "🏛 public sector", services: "💼 services", informal: "🕶 informal"};
+  const sectorRow = (vk) => { const sec = (state.villages[vk].metrics || {}).sectors || {}, tot = Object.values(sec).reduce((a, b) => a + b, 0) || 1;
+    return Object.entries(sec).filter(([, x]) => x > 0).sort((a, b) => b[1] - a[1]).map(([k, x]) => `${SECTOR[k] || k} ${fmt$(x)} <span class="muted">${pct(x / tot)}</span>`).join("<br>"); };
+  html += `<tr class="sec"><td colspan="3">Where today's revenue came from</td></tr>`;
+  html += `<tr><td>Output by sector</td><td>${sectorRow("socialist")}</td><td>${sectorRow("capitalist")}</td></tr>`;
+  html += `<tr class="sec"><td colspan="3">Tax system (today)</td></tr>`;
+  html += `<tr><td>How the state takes its share</td><td title="${esc(state.villages.socialist.policy.tax_system || "")}">${taxRow("socialist")}</td>`
+        + `<td title="${esc(state.villages.capitalist.policy.tax_system || "")}">${taxRow("capitalist")}</td></tr>`;
+  $("score").innerHTML = html;
+  renderVerdict(); renderCabinet();
+  drawChart($("chartGdp"), "gdp"); drawChart($("chartWealth"), "total_wealth");
+  renderInspector();
+}
+function renderVerdict() {
+  const sc = state.scorecard; if (!sc) return;
+  const cats = (sc.categories || []).map(c => {
+    const u = c.unit === "%" ? (v => (+v).toFixed(1) + "%") : c.unit === "$" ? (v => "$" + (+v).toFixed(1)) : (v => (+v).toFixed(2));
+    const mark = (vk) => c.winner === vk ? ` style="color:var(--green);font-weight:650"` : "";
+    return `<tr><td>${esc(c.label)}</td><td${mark("socialist")}>${u(c.socialist)}</td><td${mark("capitalist")}>${u(c.capitalist)}</td></tr>`;
+  }).join("");
+  const p = sc.points || {};
+  $("verdict").innerHTML = `<div class="sum">${sc.final ? "⚖ " : `⏳ Day ${sc.day}/${sc.verdict_day} — provisional: `}${esc(sc.summary || "")}<br><span class="muted">Points ${esc(vname("socialist"))} ${p.socialist ?? 0} : ${p.capitalist ?? 0} ${esc(vname("capitalist"))}</span></div>
+    <table class="score"><tr><th>Category</th><th class="s">Planned</th><th class="c">Market</th></tr>${cats}</table>`;
+}
+function renderCabinet() {
+  const col = (vk) => {
+    const v = state.villages[vk], g = v.governance || {}, lead = g.leader;
+    const items = (v.cabinet || []).map(o => `<li><span class="muted">${esc(o.title)}</span><br>${esc(o.name)} <span class="muted">· ${o.competence.toFixed(2)}</span></li>`).join("");
+    return `<div><b style="color:${VCOL[vk]}">${esc(g.title || "Leader")}: ${esc(lead ? lead.name : "—")}</b><ul>${items}</ul></div>`;
+  };
+  $("cabinet").innerHTML = col("socialist") + col("capitalist");
+  const inst = (vk) => {
+    const v = state.villages[vk], items = (v.institutions || []).map(s => {
+      const a = s.advice;
+      return `<li><span class="muted">${esc(s.title)}</span><br>${esc(s.holder || "vacant")}`
+        + (a ? ` <span class="muted">· advises</span> <b>${pct(a.tax)}</b>${a.by === "llm" ? " 🧠" : ""}<br><i class="muted">“${esc(a.reason)}”</i>` : "") + `</li>`;
+    }).join("");
+    return `<div><b style="color:${VCOL[vk]}">${esc(vname(vk))}</b><ul>${items}</ul></div>`;
+  };
+  $("institutions").innerHTML = inst("socialist") + inst("capitalist");
+  $("presetNote").textContent = "Country presets are stylised orderings (who taxes, polices or insures more), not measured statistics. Each week the financial institutions advise a tax rate; the Finance/Treasury minister blends their weighted advice with the leader's mandate. The central bank also sets interest weekly.";
+}
+function drawChart(cv, key) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  const hist = (state && state.history) || [], pl = 46, pr = 10, pt = 10, pb = 22, iw = w - pl - pr, ih = h - pt - pb;
+  c.font = "11px system-ui"; c.fillStyle = "#8a93a8";
+  if (hist.length < 2) { c.textAlign = "center"; c.fillText("Trends appear after two days", w / 2, h / 2); return; }
+  let max = 1; for (const p of hist) max = Math.max(max, p.socialist[key] || 0, p.capitalist[key] || 0); max *= 1.1;
+  const X = (i) => pl + i / (hist.length - 1) * iw, Y = (v) => pt + ih - v / max * ih;
+  c.fillStyle = "rgba(240,160,48,.13)"; hist.forEach((p, i) => { if (p.shock) c.fillRect(X(i) - iw / hist.length / 2, pt, Math.max(2, iw / hist.length), ih); });
+  c.strokeStyle = "#2a3142"; c.lineWidth = 1; c.textAlign = "right"; c.fillStyle = "#8a93a8";
+  for (let k = 0; k <= 4; k++) { const v = max * k / 4, y = Y(v); c.beginPath(); c.moveTo(pl, y); c.lineTo(w - pr, y); c.stroke(); c.fillText(fmt$(v), pl - 6, y + 4); }
+  c.textAlign = "left"; c.fillText("day " + hist[0].day, pl, h - 5); c.textAlign = "right"; c.fillText("day " + hist[hist.length - 1].day, w - pr, h - 5);
+  for (const vk of VK) {
+    c.strokeStyle = VCOL[vk]; c.lineWidth = 2; c.beginPath();
+    hist.forEach((p, i) => { const x = X(i), y = Y(p[vk][key] || 0); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke();
+    c.fillStyle = VCOL[vk]; c.beginPath(); c.arc(X(hist.length - 1), Y(hist[hist.length - 1][vk][key] || 0), 3, 0, 7); c.fill();
+  }
+  c.textAlign = "left"; c.font = "600 11px system-ui";
+  c.fillStyle = VCOL.socialist; c.fillText("● " + vname("socialist"), pl + 6, pt + 12);
+  c.fillStyle = VCOL.capitalist; c.fillText("● " + vname("capitalist"), pl + 6, pt + 26);
+}
+function findAgent(id) {
+  if (!state) return null;
+  for (const vk of VK) { const v = state.villages[vk], a = v.agents.find(x => x.id === id) || v.graveyard.find(x => x.id === id); if (a) return a; }
+  return null;
+}
+function renderInspector() {
+  if (selectedId == null) return;
+  const box = $("inspector"), a = findAgent(selectedId);
+  if (!a) { box.innerHTML = `<h3>Agent inspector</h3><div class="muted">That agent is no longer tracked.</div>`; return; }
+  const v = state.villages[a.village], col = VCOL[a.village], type = a.alive ? (ACTION_TYPE[a.last_action] || "REST") : "DEATH";
+  const office = a.office ? ((v.cabinet || []).find(o => o.office === a.office) || {}).title || pretty(a.office) : "";
+  const lead = v.governance && v.governance.leader && v.governance.leader.agent_id === a.id ? v.governance.title : "";
+  const employer = a.employer_id ? (findAgent(a.employer_id) || {}).name : null;
+  const bar = (val, c) => `<div class="bar"><div style="width:${Math.max(0, Math.min(100, val))}%;background:${c}"></div></div>`;
+  const hist = (a.history || []).slice().reverse().map(h => `<li><span class="badge" style="background:${TYPE_COLOR[h.type] || "#999"}">${esc(h.type)}</span><span class="muted">D${h.day}</span> ${esc(h.message)}</li>`).join("");
+  box.innerHTML = `
+    <h3><span style="width:11px;height:11px;border-radius:50%;background:${col};display:inline-block"></span>${esc(a.name)}
+      <span class="badge" style="background:${TYPE_COLOR[type] || "#999"}">${esc(a.alive ? (ACTION_LABEL[a.last_action] || a.last_action) : "DEAD")}</span>
+      ${lead ? `<span class="badge" style="background:#ffd76a">👑 ${esc(lead)}</span>` : ""}${office ? `<span class="badge" style="background:#e8c3ff">🎖 ${esc(office)}</span>` : ""}</h3>
+    <div class="muted">${brainOf.has(a.id) ? `🧠 decided by ${esc(brainOf.get(a.id))} · ` : "⚙ rule-based today · "}${esc(v.name)} · ${esc(pretty(a.persona))} · ${esc(a.role)}${employer ? " at " + esc(employer) + "'s firm" : ""} · ${a.alive ? "alive" : `died day ${a.died_day} (${esc(a.death_cause)})`}</div>
+    <div class="kv">
+      <span>Age</span><span>${a.age.toFixed(1)}</span><span>Wealth</span><span style="color:#f2c14e;font-weight:650">$${a.wealth.toFixed(1)}</span>
+      <span>Skill</span><span>${a.skill.toFixed(2)}</span><span>Income</span><span>$${a.last_income.toFixed(1)}</span>
+      <span>Debt</span><span>$${(a.debt || 0).toFixed(0)}</span><span>Med. debt</span><span>$${(a.medical_debt || 0).toFixed(0)}${a.insured ? " · insured" : ""}</span>
+      <span>Housed</span><span>${a.housed ? "yes" : "⛺ no"}</span><span>Shares</span><span>${(a.shares || 0).toFixed(1)}</span>
+      <span>Power</span><span>${(a.power || 0).toFixed(0)}</span><span>Reputation</span><span>${pct(a.reputation ?? 1)}</span>
+    </div>
+    <div class="kv" style="grid-template-columns:auto 1fr">
+      <span>Faith</span><span>${(FAITH_UI[a.religion] || FAITH_UI.none)[0]} ${esc((FAITH_UI[a.religion] || FAITH_UI.none)[1])}${a.religion !== "none" ? " · devotion " + pct(a.devotion || 0) : ""}</span>
+      <span>Duty</span><span>${a.institution ? "🏛 heads an institution (" + esc(a.institution.replace("_", " ")) + ") · " : ""}${a.soldier ? "🪖 serving soldier" : "civilian"}${a.mole_for ? ` · 🕵 secret mole for ${esc(vname(a.mole_for))}` : ""}</span>
+      <span>Nationalism</span><span>${pct(a.nationalism ?? 0)} ${bar((a.nationalism ?? 0) * 100, "#ff8f5a")}</span>
+      <span>Conservatism</span><span>${pct(a.conservatism ?? 0)} ${bar((a.conservatism ?? 0) * 100, "#c8a060")}</span>
+      <span>Imperialism</span><span>${pct(a.imperialism ?? 0)} ${bar((a.imperialism ?? 0) * 100, "#ff4040")}</span>
+      <span>Competitive</span><span>${pct(a.competitiveness ?? 0)} ${bar((a.competitiveness ?? 0) * 100, "#f2c14e")}</span>
+      <span>Own goal</span><span>${a.goal ? "🎯 “" + esc(a.goal) + "”" : '<span class="muted">none yet (brains off or not decided)</span>'}</span>
+      <span>Family & ambition</span><span>${a.spouse_id != null ? "💍 married to " + esc(((sprites.get(a.spouse_id) || {}).a || {}).name || "#" + a.spouse_id) : "single"} · hunger to rule ${pct(a.power_hunger ?? 0)} ${bar((a.power_hunger ?? 0) * 100, "#ff7f50")}</span>
+      <span>Independence</span><span>${(() => { const p = a.independence || {}; return `${pct(p.overall ?? 0)} ${bar((p.overall ?? 0) * 100, "#9fe0b0")}<br><span class="muted">💼 economic ${pct(p.economic ?? 0)} · ⚖ legal ${pct(p.legal ?? 0)} · 🧠 critical ${pct(p.epistemic ?? 0)} · 🤝 social ${pct(p.social ?? 0)}</span>`; })()}</span>
+      <span>Politics</span><span>${(a.left_right ?? 0) < -0.15 ? "left-wing" : (a.left_right ?? 0) > 0.15 ? "right-wing" : "centrist"} (${(a.left_right ?? 0) > 0 ? "+" : ""}${(+(a.left_right ?? 0)).toFixed(2)})</span>
+      <span>Health</span><span>${a.health.toFixed(0)} ${bar(a.health, a.health > 60 ? "#4cc38a" : a.health > 30 ? "#f0a030" : "#ff5a5a")}</span>
+      <span>Energy</span><span>${a.energy.toFixed(0)} ${bar(a.energy, "#7aa7ff")}</span>
+      <span>Loyalty</span><span>${pct(a.loyalty)} ${bar(a.loyalty * 100, "#e5534b")}</span>
+    </div>
+    ${a.thought ? `<div class="thought-box">💭 “${esc(a.thought)}”</div>` : ""}
+    <div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.4px">Last events</div>
+    <ul class="hist">${hist || '<li class="muted">No events yet.</li>'}</ul>`;
+}
+
+/* ==========================================================================
+   Feed & filters
+   ========================================================================== */
+const filterStyle = document.createElement("style"); document.head.appendChild(filterStyle);
+function buildFilters() {
+  const f = $("filters");
+  for (const [group, types] of Object.entries(TYPE_GROUPS)) {
+    const g = document.createElement("div"); g.className = "g"; g.textContent = group + " ▾";
+    g.onclick = () => { const all = Object.keys(types).every(t => !hidden.has(t)); for (const t of Object.keys(types)) all ? hidden.add(t) : hidden.delete(t); syncFilters(); };
+    f.appendChild(g);
+    for (const [t, c] of Object.entries(types)) {
+      const b = document.createElement("button"); b.textContent = t.replace("_", " "); b.dataset.t = t; b.style.background = c;
+      b.onclick = () => { hidden.has(t) ? hidden.delete(t) : hidden.add(t); syncFilters(); }; f.appendChild(b);
+    }
+  }
+  syncFilters();
+}
+function syncFilters() {
+  for (const b of $("filters").querySelectorAll("button[data-t]")) b.classList.toggle("on", !hidden.has(b.dataset.t));
+  filterStyle.textContent = [...hidden].map(t => `#feed .ev[data-type="${t}"]{display:none}`).join("\n");
+}
+function addFeed(e) {
+  const feed = $("feed"), div = document.createElement("div");
+  div.className = "ev"; div.dataset.type = e.type;
+  if (e.agent_id != null) div.dataset.a = e.agent_id;
+  div.innerHTML = `<span class="badge" style="background:${TYPE_COLOR[e.type] || "#999"}">${e.type.replace("_", " ")}</span><span class="d">D${e.day}</span><span class="vd" style="background:${VCOL[e.village] || "#f0a030"}"></span><span>${esc(e.message)}${e.data && e.data.overruled ? " 📋" : ""}${e.data && e.data.thought ? ` <i class="thought">“${esc(e.data.thought)}”</i>` : ""}</span>`;
+  feed.prepend(div);
+  while (feed.childElementCount > 700) feed.lastElementChild.remove();
+  feedTotal++; $("feedCount").textContent = `${feedTotal.toLocaleString()} events`;
+  if (e.agent_id === selectedId) renderInspector();
+}
+$("feed").addEventListener("click", (ev) => { const row = ev.target.closest(".ev[data-a]"); if (row) { selectedId = Number(row.dataset.a); renderInspector(); } });
+
+/* ==========================================================================
+   Input
+   ========================================================================== */
+function toLogical(ev) { const r = canvas.getBoundingClientRect(); return {x: (ev.clientX - r.left) * W / r.width, y: (ev.clientY - r.top) * H / r.height}; }
+function pick(p) { let best = null, bd = 18; for (const s of sprites.values()) { const d = Math.hypot(s.x - p.x, s.y - p.y); if (d < bd) { bd = d; best = s; } } return best; }
+canvas.addEventListener("mousemove", (ev) => { const s = pick(toLogical(ev)); hoverId = s ? s.id : null; canvas.style.cursor = s ? "pointer" : "default"; });
+canvas.addEventListener("mouseleave", () => { hoverId = null; });
+canvas.addEventListener("click", (ev) => {
+  const s = pick(toLogical(ev)); selectedId = s ? s.id : null;
+  if (!s) $("inspector").innerHTML = `<h3>Agent inspector</h3><div class="muted">Click any agent (or a feed entry) to see their details.</div>`; else renderInspector();
+});
+function updatePlay() { const b = $("playBtn"); b.textContent = playing ? "❚❚ Pause" : "▶ Play"; b.classList.toggle("playing", playing); sendPlay(); }
+function setButtons() { for (const id of ["stepBtn", "step10Btn"]) $(id).disabled = busy; }
+$("playBtn").onclick = () => { playing = !playing; updatePlay(); };
+$("stepBtn").onclick = () => doStep(1);
+$("step10Btn").onclick = () => doStep(10);
+$("shockBtn").onclick = async () => {
+  try { const st = await api("/shock", {}); state.shock = st.shock; flash = 1; flashColor = "255,200,120"; renderShock(); addFeed(st.shock_event); setStatus("shock starts with the next day"); }
+  catch (e) { setStatus(e.message, true); }
+};
+async function resetWorld(body) {
+  try { const st = await api("/reset", body); clearWorld(); applyState(st, false); setStatus("new world: " + st.villages.socialist.name + " vs " + st.villages.capitalist.name); }
+  catch (e) { setStatus(e.message, true); }
+}
+const presetBody = () => ({socialist_preset: $("presetS").value, capitalist_preset: $("presetC").value});
+$("resetBtn").onclick = () => resetWorld(presetsLoaded ? presetBody() : {});
+$("presetS").onchange = $("presetC").onchange = () => resetWorld(presetBody());
+document.querySelectorAll("#speed button").forEach(b => b.onclick = () => {
+  speed = Number(b.dataset.s); document.querySelectorAll("#speed button").forEach(x => x.classList.toggle("on", x === b)); sendPlay();
+});
+for (const [vk, id] of [["socialist", "taxS"], ["capitalist", "taxC"]]) {
+  const el = $(id);
+  el.addEventListener("input", () => { $(id + "v").textContent = el.value + "%"; });
+  el.addEventListener("change", async () => {
+    try { const res = await api("/policy/tax", {village: vk, rate: Number(el.value) / 100}); state.villages[vk].policy = res.state.villages[vk].policy; setStatus(`${vname(vk)} tax overridden to ${pct(res.tax_rate)} (ministers review weekly)`); renderPanels(); el.blur(); }
+    catch (e) { setStatus(e.message, true); }
+  });
+}
+for (const [vk, id] of [["socialist", "freeS"], ["capitalist", "freeC"]]) {
+  const el = $(id);
+  el.addEventListener("input", () => { $(id + "v").textContent = el.value + "%"; });
+  el.addEventListener("change", async () => {
+    try { const res = await api("/policy/freedom", {village: vk, freedom: Number(el.value) / 100}); state.villages[vk].freedom = res.freedom; setStatus(`${vname(vk)} freedom set to ${pct(res.freedom)}`); renderPanels(); el.blur(); }
+    catch (e) { setStatus(e.message, true); }
+  });
+}
+document.addEventListener("keydown", (ev) => {
+  if (["INPUT", "SELECT"].includes(ev.target.tagName)) return;
+  if (ev.code === "Space") { ev.preventDefault(); playing = !playing; updatePlay(); }
+  if (ev.code === "ArrowRight") { ev.preventDefault(); doStep(1); }
+});
+window.addEventListener("resize", () => state && renderPanels());
+
+/* ==========================================================================
+   Boot: load presets and state, then go live
+   ========================================================================== */
+buildFilters();
+(async () => {
+  try {
+    const pr = await api("/presets");
+    for (const [sel, list] of [["presetS", pr.command], ["presetC", pr.market]])
+      $(sel).innerHTML = list.map(p => `<option value="${esc(p.key)}" title="${esc(p.blurb)}">${esc(p.country)}</option>`).join("");
+    presetsLoaded = true;
+    applyState(await api("/state"), false);
+    playing = new URLSearchParams(location.search).get("autoplay") !== "0"; updatePlay();
+    setStatus(playing ? "live — auto-playing (Space to pause)" : "ready — press Play or Step");
+  } catch (e) { setStatus("cannot reach backend: " + e.message, true); }
+  connectWS();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
